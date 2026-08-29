@@ -1,6 +1,6 @@
 ---
 name: xianren-zhilu
-description: Analyze a user-provided photo or video, discover three currently relevant meme or public-figure scene routes that fit its visible pose and setting, then produce practical pose, camera, storyboard, and optional AI-video guidance after confirmation. Also supports a user-specified target. Use for homage or parody planning, not deceptive face swaps, voice cloning, or impersonation.
+description: 分析用户上传的照片或视频，联网寻找与可见姿态和场景相符且当前有热度的 3 条人物模仿路线，等待确认后再生成动作、机位、分镜和可选 AI 视频指导；也支持用户直接指定目标，不用于欺骗性换脸、声音克隆或冒充。
 ---
 
 # 仙人指路
