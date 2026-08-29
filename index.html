@@ -234,6 +234,31 @@
       </div>
     </dialog>
 
+    <dialog id="concept-dialog" class="recommend-dialog concept-dialog" aria-labelledby="concept-title" aria-describedby="concept-person">
+      <div class="recommend-shell">
+        <div class="recommend-header">
+          <div>
+            <span class="step-mark">人物选好了，再选拍法</span>
+            <h2 id="concept-title">给这个人物路线 3 种拍摄思路</h2>
+            <p id="concept-person">先选人物后再生成拍法。</p>
+          </div>
+          <button id="close-concepts" type="button" class="dialog-close" aria-label="关闭拍法选择">×</button>
+        </div>
+        <div id="concept-list" class="concept-list"></div>
+        <div class="custom-concept">
+          <label for="custom-concept"><strong>04 / 其他：输入你的拍法</strong><span>不满意上面三种，就直接说剧情、地点或一句关键台词。</span></label>
+          <div>
+            <textarea id="custom-concept" rows="3" maxlength="240" placeholder="例如：我想在办公室门口拍，先装作路过，再突然回头说一句……"></textarea>
+            <button id="confirm-custom-concept" type="button" class="primary-button">使用我的拍法</button>
+          </div>
+        </div>
+        <div class="recommend-footer">
+          <p><span aria-hidden="true">◎</span> 这里只确认拍法；选定后才生成动作细节和三镜分镜。</p>
+          <button id="choose-another-person" type="button" class="secondary-button">返回重选人物</button>
+        </div>
+      </div>
+    </dialog>
+
     <script src="./core.js"></script>
     <script src="./app.js"></script>
   </body>

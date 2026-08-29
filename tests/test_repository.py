@@ -25,6 +25,7 @@ class RepositoryIntegrityTests(unittest.TestCase):
             "scripts/sync_trends.py",
             "references/shot-language.md",
             "references/storyboard-delivery.md",
+            "references/jianying-mcp.md",
             "references/safety-and-likeness.md",
         ):
             self.assertTrue((ROOT / relative).is_file(), relative)
@@ -64,6 +65,8 @@ class RepositoryIntegrityTests(unittest.TestCase):
         self.assertIn('type="file" multiple', text)
         self.assertIn('id="video-preview"', text)
         self.assertIn('id="generate-video"', text)
+        self.assertIn('id="concept-dialog"', text)
+        self.assertIn('id="custom-concept"', text)
 
     def test_runtime_recommendations_require_analysis_api(self):
         html = (ROOT / "index.html").read_text(encoding="utf-8")
@@ -74,6 +77,23 @@ class RepositoryIntegrityTests(unittest.TestCase):
         self.assertIn('fetch("./api/recommendations"', app)
         self.assertIn("不会用固定名单冒充分析结果", app)
         self.assertIn('media_kind: analysisKind', app)
+        self.assertIn("core.buildConceptOptions", app)
+        self.assertIn("core.buildCustomConcept", app)
+        self.assertIn("if (!state.activeConcept", app)
+
+    def test_skill_has_separate_production_confirmation_gates(self):
+        text = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("exactly three materially different shooting concepts", text)
+        self.assertIn("其他：输入你的拍法", text)
+        self.assertIn("Stop before writing an editing draft", text)
+        self.assertIn("dry run", text)
+        self.assertIn("Never overwrite an existing draft", text)
+
+    def test_jianying_handoff_is_dry_run_first(self):
+        text = (ROOT / "references" / "jianying-mcp.md").read_text(encoding="utf-8")
+        self.assertLess(text.index("dry_run=true"), text.index("dry_run=false"))
+        self.assertIn("实验性适配", text)
+        self.assertIn("不自动导出", text)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 ---
 name: xianren-zhilu
-description: 综合分析用户上传的一张或多张照片、视频中的面部神态、造型、表达节奏和场景，联网寻找当前有热度的 3 条人物演绎路线；用户确认后生成可直接用于抖音、剪映创作的竖屏分镜图片与拍摄指导。不用于身份识别、欺骗性换脸、声音克隆或冒充。
+description: 综合分析用户上传的一张或多张照片、视频中的面部神态、造型、表达节奏和场景，联网寻找当前有热度的 3 条人物演绎路线；经人物、拍法和分镜逐步确认后，生成可用于抖音、剪映创作的竖屏分镜图片与安全草稿交接。不用于身份识别、欺骗性换脸、声音克隆或冒充。
 ---
 
 # 仙人指路
@@ -27,13 +27,17 @@ When the user asks for current, latest, trending, or Douyin recommendations—or
 
 ## After the user confirms
 
-1. Name the concept as “受 `<目标>` 启发” or “`<目标>` 式场面”, not as the real person.
-2. Compare the source photo with the intended scene and choose the three changes with the largest visual impact.
-3. Give physical cues that can be performed immediately: feet, torso, shoulders, hands, chin, gaze, and facial tension.
-4. Specify camera height, angle, crop, light direction, background, and one or two useful props.
-5. Create a three-shot storyboard: opening context, recognizable expression/action beat, and closing reaction. Keep an easier fallback for users who cannot reproduce the full pose.
-6. When image generation is available, generate **three separate 9:16 storyboard images** plus one contact-sheet overview. Preserve the uploaded person's identity and transfer only expression direction, styling category, staging, camera, and atmosphere. Do not stop at text prompts when the image tool is available.
-7. Deliver the images in numbered order with duration, action, dialogue/subtitle cue, camera movement, and a copy-ready prompt for later regeneration. Read [references/storyboard-delivery.md](references/storyboard-delivery.md) before generating or packaging storyboard images.
+Do not jump directly from a confirmed person to storyboard generation. Use these gates in order:
+
+1. Name every concept as “受 `<目标>` 启发” or “`<目标>` 式场面”, not as the real person.
+2. Offer **exactly three materially different shooting concepts** for the selected person, followed by a fourth free-text choice: `其他：输入你的拍法`. Each concept must include its hook, setting, suggested duration, main expression/gesture, required footage or props, difficulty, and why it fits this material group. Do not disguise camera-angle variations as three concepts.
+3. Ask the user to reply with `1`, `2`, `3`, or their own concept. Stop before writing the full script, generating images, or creating an editing draft.
+4. After the shooting concept is confirmed, compare the source media with the intended scene and choose the three changes with the largest visual impact. Give physical cues for feet, torso, shoulders, hands, chin, gaze, and facial tension; specify camera, crop, light, background, and props.
+5. Create a three-shot storyboard: opening context, recognizable expression/action beat, and closing reaction. Keep an easier fallback. When image generation is available, generate **three separate 9:16 storyboard images** plus one contact-sheet overview while preserving the uploaded person's identity.
+6. Deliver the images with duration, action, dialogue/subtitle cue, camera movement, and a copy-ready prompt. Ask the user to confirm or revise the storyboard. Stop before writing an editing draft. Read [references/storyboard-delivery.md](references/storyboard-delivery.md).
+7. Only after storyboard approval, build a tool-neutral edit manifest from source filenames and the approved shots. If a compatible Jianying MCP is connected, follow [references/jianying-mcp.md](references/jianying-mcp.md): inspect capabilities and sources, run a dry run, disclose the new draft name and warnings, then ask for explicit permission before the real draft write.
+
+Never treat selecting the person, selecting the shooting concept, approving the storyboard, or approving the Jianying write as the same confirmation. Never overwrite an existing draft, enable encrypted-draft reading, export, or publish by default.
 
 When the user wants an AI-generated video, first finish the confirmed route and then build a video prompt that preserves the uploaded person's identity while transferring only staging, motion rhythm, camera, and atmosphere. Use an available video-generation capability when one exists. In this repository, prefer the local [`server.py`](server.py) adapter so API keys stay in environment variables. If no video service is configured, provide the prompt and setup command; do not claim a video was generated.
 
@@ -47,11 +51,12 @@ Lead with a short “先做这一件事” instruction. Prefer observable direct
 
 ## Response after confirmation
 
-- **先做这一件事** — the highest-impact correction.
+- **三种拍法** — exactly three distinct concepts plus `其他：输入你的拍法`, then stop for a choice.
+- **先做这一件事** — after concept confirmation, the highest-impact correction.
 - **动作 / 表情 / 镜头 / 场景** — short, executable cues.
-- **三镜分镜图片** — three separate numbered 9:16 images and one overview sheet when generation is available.
-- **剪映交接表** — filename, suggested duration, subtitle/dialogue cue, transition, and sound cue.
-- **复制提示词** — one prompt per shot for later regeneration.
+- **三镜分镜图片** — after concept confirmation, three separate numbered 9:16 images and one overview sheet when generation is available; then stop for storyboard approval.
+- **剪映预检** — after storyboard approval, show source mapping, dry-run result, warnings, and proposed new draft name; then stop for write approval.
+- **剪映新草稿** — only after explicit write approval, report the created draft path and what still needs manual review.
 - **发布说明** — recommend labeling public-figure homages as parody, tribute, or inspired-by.
 
 Keep the answer compact when the user is already shooting. Expand only for production planning.

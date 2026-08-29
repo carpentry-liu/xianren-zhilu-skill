@@ -30,6 +30,18 @@ assert.match(dynamicGuide.target, /候选甲/);
 assert.equal(dynamicGuide.first, "肩膀保持不动。");
 assert.match(dynamicGuide.scene, /保留原场景/);
 
+const concepts = core.buildConceptOptions(recommendations[0]);
+assert.equal(concepts.length, 3);
+assert.equal(new Set(concepts.map((item) => item.id)).size, 3);
+assert.ok(concepts.every((item) => item.hook && item.setting && item.duration && item.performance && item.footage && item.difficulty && item.rationale));
+const conceptGuide = core.buildGuide({ template: recommendations[0], concept: concepts[1], format: "video", intensity: 2 });
+assert.equal(conceptGuide.conceptTitle, "一句话反差版");
+assert.deepEqual(conceptGuide.shots, concepts[1].shots);
+assert.match(conceptGuide.expression, /先保持自然表情/);
+const customConcept = core.buildCustomConcept("在办公室门口先路过，再回头说一句");
+assert.equal(customConcept.id, "custom");
+assert.match(customConcept.shots[1], /办公室门口/);
+
 const zhang = core.buildGuide({ templateId: "zhang", format: "video", intensity: 3 });
 assert.match(zhang.target, /张雪峰/);
 assert.equal(zhang.shots.length, 3);

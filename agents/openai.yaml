@@ -1,7 +1,7 @@
 interface:
   display_name: "仙人指路.skill"
-  short_description: "综合分析多份照片视频，三选一后生成竖屏分镜图片"
+  short_description: "分析多份照片视频，逐步确认人物、拍法、分镜和剪映草稿"
   icon_small: "../assets/icon-small.svg"
   icon_large: "../assets/icon-large.svg"
   brand_color: "#E14D2A"
-  default_prompt: "使用 $xianren-zhilu 综合分析我上传的照片和视频，联网给出 3 条人物路线；等我确认后生成三张 9:16 分镜图片和剪映交接表。"
+  default_prompt: "使用 $xianren-zhilu 综合分析我上传的照片和视频，联网给出 3 条人物路线；我选人物后再给 3 种拍法和一个自定义入口，确认拍法后生成三张 9:16 分镜图片，确认分镜后预检剪映草稿，最后经我再次确认才写入。"

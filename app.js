@@ -5,6 +5,7 @@
   const state = {
     templateId: null,
     activeRecommendation: null,
+    activeConcept: null,
     analysisResult: null,
     objectUrl: null,
     mediaFile: null,
@@ -53,6 +54,13 @@
     reopenRecommendations: document.getElementById("reopen-recommendations"),
     closeRecommendations: document.getElementById("close-recommendations"),
     chooseMyself: document.getElementById("choose-myself"),
+    conceptDialog: document.getElementById("concept-dialog"),
+    conceptPerson: document.getElementById("concept-person"),
+    conceptList: document.getElementById("concept-list"),
+    closeConcepts: document.getElementById("close-concepts"),
+    chooseAnotherPerson: document.getElementById("choose-another-person"),
+    customConcept: document.getElementById("custom-concept"),
+    confirmCustomConcept: document.getElementById("confirm-custom-concept"),
     routeStatus: document.getElementById("route-status"),
     trendFreshness: document.getElementById("trend-freshness"),
     videoSeconds: document.getElementById("video-seconds"),
@@ -74,20 +82,62 @@
   function activateTemplate(id) {
     state.templateId = id;
     state.activeRecommendation = null;
+    state.activeConcept = null;
     elements.customTarget.value = "";
     elements.templateList.querySelectorAll("button").forEach((item) => item.setAttribute("aria-pressed", String(item.dataset.template === id)));
-    elements.planPanel.hidden = false;
-    renderGuide();
+    elements.planPanel.hidden = true;
+    const template = core.getTemplate(id);
+    renderConcepts(template);
+    setRouteStatus(`已选人物：${template.person}式${template.scene}；请选择一种拍法`, "idle");
   }
 
   function activateRecommendation(recommendation) {
     state.templateId = null;
     state.activeRecommendation = recommendation;
+    state.activeConcept = null;
     elements.customTarget.value = "";
     elements.templateList.querySelectorAll("button").forEach((item) => item.setAttribute("aria-pressed", "false"));
+    elements.planPanel.hidden = true;
+    renderConcepts(recommendation);
+    setRouteStatus(`已选人物：${recommendation.person}式${recommendation.scene}；请选择一种拍法`, "idle");
+  }
+
+  function activateConcept(concept) {
+    state.activeConcept = concept;
+    const route = state.activeRecommendation || core.getTemplate(state.templateId);
     elements.planPanel.hidden = false;
     renderGuide();
-    setRouteStatus(`已确认：${recommendation.person}式${recommendation.scene}`, "ready");
+    setRouteStatus(`已确认：${route.person}式${route.scene} · ${concept.title}`, "ready");
+    elements.conceptDialog.close();
+    elements.planPanel.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+
+  function renderConcepts(recommendation) {
+    elements.conceptPerson.textContent = `已选：${recommendation.person}式${recommendation.scene}`;
+    elements.customConcept.value = "";
+    const fragment = document.createDocumentFragment();
+    core.buildConceptOptions(recommendation).forEach((concept, index) => {
+      const card = document.createElement("article");
+      card.className = "concept-card";
+      const meta = document.createElement("div");
+      meta.append(textNode("span", "recommend-rank", `0${index + 1}`), textNode("span", "recommend-difficulty", concept.difficulty));
+      card.append(
+        meta,
+        textNode("h3", "", concept.title),
+        textNode("strong", "", concept.hook),
+        textNode("p", "concept-summary", `${concept.setting} · ${concept.duration}`),
+        textNode("p", "concept-detail", `神态 / 动作：${concept.performance}`),
+        textNode("p", "concept-detail", `素材 / 道具：${concept.footage}`),
+        textNode("p", "concept-rationale", concept.rationale)
+      );
+      const choose = textNode("button", "recommend-confirm", `选择拍法 ${index + 1}`);
+      choose.type = "button";
+      choose.addEventListener("click", () => activateConcept(concept));
+      card.appendChild(choose);
+      fragment.appendChild(card);
+    });
+    elements.conceptList.replaceChildren(fragment);
+    if (!elements.conceptDialog.open) elements.conceptDialog.showModal();
   }
 
   function renderTemplates() {
@@ -105,7 +155,6 @@
       button.append(name, scene);
       button.addEventListener("click", () => {
         activateTemplate(template.id);
-        setRouteStatus(`你主动选择了：${template.person}式${template.scene}`, "ready");
       });
       fragment.appendChild(button);
     });
@@ -175,7 +224,6 @@
       confirm.addEventListener("click", () => {
         activateRecommendation(recommendation);
         elements.recommendDialog.close();
-        elements.planPanel.scrollIntoView({ block: "start", behavior: "smooth" });
       });
       card.append(meta, title, scene, meme, fitBlock, trendBlock, source, confirm);
       fragment.appendChild(card);
@@ -214,6 +262,7 @@
     return {
       templateId: state.templateId,
       template: state.activeRecommendation,
+      concept: state.activeConcept,
       customTarget: elements.customTarget.value,
       format: elements.format.value,
       intensity: elements.intensity.value
@@ -221,7 +270,7 @@
   }
 
   function renderGuide() {
-    if (!state.templateId && !state.activeRecommendation) return;
+    if (!state.activeConcept || (!state.templateId && !state.activeRecommendation)) return;
     const guide = core.buildGuide(guideInput());
     elements.first.textContent = guide.first;
     elements.target.textContent = guide.target;
@@ -547,6 +596,22 @@
   elements.generateVideo.addEventListener("click", generateVideo);
   elements.reopenRecommendations.addEventListener("click", analyzeCurrentMedia);
   elements.closeRecommendations.addEventListener("click", () => elements.recommendDialog.close());
+  elements.closeConcepts.addEventListener("click", () => elements.conceptDialog.close());
+  elements.chooseAnotherPerson.addEventListener("click", () => {
+    elements.conceptDialog.close();
+    if (state.analysisResult) {
+      renderRecommendations(state.analysisResult);
+      openAnalysisDialog();
+    }
+  });
+  elements.confirmCustomConcept.addEventListener("click", () => {
+    const idea = elements.customConcept.value.trim();
+    if (!idea) {
+      elements.customConcept.focus();
+      return;
+    }
+    activateConcept(core.buildCustomConcept(idea));
+  });
   elements.chooseMyself.addEventListener("click", () => {
     elements.recommendDialog.close();
     setRouteStatus("你选择手动指定人物；请展开下方“我已经知道想拍谁”。", "idle");

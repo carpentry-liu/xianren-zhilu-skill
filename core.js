@@ -125,12 +125,91 @@
     return analysisResult.recommendations.slice(0, 3).map(normalizeRecommendation).filter((item) => item.person && item.scene);
   }
 
+  function buildConceptOptions(value) {
+    const template = value && value.sceneText ? value : normalizeRecommendation(value, 0);
+    const route = `${template.person}式${template.scene}`;
+    return [
+      {
+        id: "faithful",
+        title: "原场景轻复刻",
+        hook: `第一秒直接进入“${template.scene}”的标志状态，不加多余剧情。`,
+        setting: template.sceneText,
+        duration: "6–8 秒",
+        performance: `${template.expression} 核心动作只做一次，并在重音处停住。`,
+        footage: "一条正面主镜头；沿用现有场地，只保留一个主道具。",
+        difficulty: "好上手",
+        rationale: `最能利用素材已有条件：${template.fit}`,
+        first: template.first,
+        pose: template.pose,
+        expression: template.expression,
+        camera: template.camera,
+        sceneText: template.sceneText,
+        line: template.line,
+        shots: ["原场景中自然起势 1.5 秒", "完成一次标志神态与动作 3 秒", "看回镜头或停住收尾 1.5 秒"]
+      },
+      {
+        id: "contrast",
+        title: "一句话反差版",
+        hook: `前两秒像没事，第三秒突然切到“${route}”的表达状态。`,
+        setting: "保留原场景，用一次靠近镜头或抬眼制造反差。",
+        duration: "7–9 秒",
+        performance: `先放松眉眼和肩膀，再在一句重音上切换到目标神态；${template.line}`,
+        footage: "同机位拍两遍：一遍平静、一遍强调；不需要新增复杂道具。",
+        difficulty: "需要卡点",
+        rationale: "神态变化比外形模仿更显眼，适合短视频前三秒留人。",
+        first: "先把前两秒演得足够平静，反差才会成立。",
+        pose: `${template.pose} 前两秒保持动作幅度减半，重音时一次做到位。`,
+        expression: `先保持自然表情，再切换为：${template.expression}`,
+        camera: `固定中近景拍两遍；切换神态时允许轻微推近。${template.camera}`,
+        sceneText: `沿用素材中的环境，再用一个动作转折进入：${template.sceneText}`,
+        line: template.line,
+        shots: ["自然状态铺垫 2 秒", "重音处切换神态和手势 3 秒", "停半拍后给一个反向小表情 2 秒"]
+      },
+      {
+        id: "cinematic",
+        title: "走位电影版",
+        hook: `从画外进入，最后一拍才把“${template.scene}”亮给镜头。`,
+        setting: "选择有 1–2 米纵深的走廊、门口或桌边，保持背景干净。",
+        duration: "8–10 秒",
+        performance: `${template.pose} 动作随走位完成，最后用眼神和停顿收住。`,
+        footage: "一条广角建立镜头、一条中近景标志动作、一条反应特写；需要同服装连续拍。",
+        difficulty: "需要走位",
+        rationale: "适合后续做三镜剪辑和节奏升级，也给剪映留出明确切点。",
+        first: "先定最后停住的位置，再倒推起步点，避免走出构图。",
+        pose: `${template.pose} 把主要手势留到人物到达停点后再完成。`,
+        expression: `${template.expression} 行走时收着演，停点后再把眼神给镜头。`,
+        camera: `第一镜固定广角，第二镜按${template.camera}执行，第三镜切近景。`,
+        sceneText: `在${template.sceneText}基础上，优先选择有纵深和自然前景的位置。`,
+        line: template.line,
+        shots: ["广角入场并交代环境 2 秒", "到达停点完成标志动作 3 秒", "切近景给眼神或反应收尾 2 秒"]
+      }
+    ];
+  }
+
+  function buildCustomConcept(value) {
+    const idea = clean(value, 240);
+    return {
+      id: "custom",
+      title: "我的自定义拍法",
+      hook: idea,
+      setting: "按用户输入的场景执行，制作前补齐缺失的机位和光线。",
+      duration: "由用户想法决定",
+      performance: "保留已选人物路线的神态方向，把具体剧情改为用户输入。",
+      footage: "根据自定义想法列出必拍素材，不自动假设素材已经存在。",
+      difficulty: "确认后评估",
+      rationale: "完全从用户输入出发，不强行套用三种预设拍法。",
+      line: idea,
+      shots: ["交代自定义场景和初始状态", `执行自定义核心：${idea}`, "给反应或停顿作为剪辑收尾"]
+    };
+  }
+
   function buildGuide(input) {
     const source = input || {};
     const template = source.template
       ? (source.template.sceneText ? source.template : normalizeRecommendation(source.template, 0))
       : getTemplate(source.templateId);
     const customTarget = clean(source.customTarget, 48);
+    const concept = source.concept || null;
     const format = Object.prototype.hasOwnProperty.call(formatShots, source.format) ? source.format : "photo";
     const intensity = normalizeIntensity(source.intensity);
     const target = customTarget || `${template.person}式${template.scene}`;
@@ -138,24 +217,27 @@
     const prompt = [
       "编辑用户上传的照片，保留人物本人的身份、面部特征、肤色和自然身体比例。",
       `画面采用“受 ${target} 启发”的${intensityText}表达，只借鉴动作、场景和镜头语言，不复制真人面孔或声音。`,
-      `动作：${template.pose}`,
-      `表情：${template.expression}`,
-      `机位：${template.camera}`,
-      `场景：${template.sceneText}`,
+      `动作：${clean(concept && concept.pose, 500) || template.pose}`,
+      `表情：${clean(concept && concept.expression, 320) || template.expression}`,
+      `机位：${clean(concept && concept.camera, 320) || template.camera}`,
+      `场景：${clean(concept && concept.sceneText, 320) || template.sceneText}`,
       "保持手部自然、道具结构正确、无品牌标识、无水印，并保留明显的二创语境。"
     ].join("\n");
     return {
       target,
+      conceptTitle: clean(concept && concept.title, 80),
       tag: template.tag,
       color: template.color,
-      first: template.first,
-      pose: template.pose,
-      expression: template.expression,
-      camera: template.camera,
-      scene: template.sceneText,
-      line: template.line,
+      first: clean(concept && concept.first, 220) || template.first,
+      pose: clean(concept && concept.pose, 500) || template.pose,
+      expression: clean(concept && concept.expression, 320) || template.expression,
+      camera: clean(concept && concept.camera, 320) || template.camera,
+      scene: clean(concept && concept.sceneText, 320) || template.sceneText,
+      line: clean(concept && concept.line, 240) || template.line,
       intensityText,
-      shots: formatShots[format].slice(),
+      shots: concept && Array.isArray(concept.shots) && concept.shots.length === 3
+        ? concept.shots.map((item) => clean(item, 220))
+        : formatShots[format].slice(),
       prompt,
       disclosure: `动作与镜头语言受 ${target} 启发；画面人物为创作者本人，非本人影像或代言。`
     };
@@ -186,5 +268,5 @@
     ].join("\n");
   }
 
-  return { templates, buildGuide, buildVideoPrompt, clean, normalizeIntensity, getTemplate, getRecommendations, normalizeRecommendation, validateMediaFile };
+  return { templates, buildGuide, buildVideoPrompt, buildConceptOptions, buildCustomConcept, clean, normalizeIntensity, getTemplate, getRecommendations, normalizeRecommendation, validateMediaFile };
 });
