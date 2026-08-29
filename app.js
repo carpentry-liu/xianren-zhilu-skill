@@ -2,16 +2,17 @@
   "use strict";
 
   const core = window.XianrenCore;
-  const state = { templateId: "kobe", objectUrl: null };
+  const state = { templateId: "kobe", objectUrl: null, mediaFile: null, mediaKind: "image", generationTimer: null };
   const elements = {
     templateList: document.getElementById("template-list"),
     customTarget: document.getElementById("custom-target"),
     format: document.getElementById("format"),
     intensity: document.getElementById("intensity"),
     intensityLabel: document.getElementById("intensity-label"),
-    file: document.getElementById("photo-file"),
+    file: document.getElementById("media-file"),
     stage: document.getElementById("photo-stage"),
     preview: document.getElementById("photo-preview"),
+    videoPreview: document.getElementById("video-preview"),
     photoName: document.getElementById("photo-name"),
     fileError: document.getElementById("file-error"),
     guideToggle: document.getElementById("guide-toggle"),
@@ -37,7 +38,12 @@
     closeRecommendations: document.getElementById("close-recommendations"),
     chooseMyself: document.getElementById("choose-myself"),
     routeStatus: document.getElementById("route-status"),
-    trendFreshness: document.getElementById("trend-freshness")
+    trendFreshness: document.getElementById("trend-freshness"),
+    videoSeconds: document.getElementById("video-seconds"),
+    generateVideo: document.getElementById("generate-video"),
+    generationStatus: document.getElementById("generation-status"),
+    generationProgress: document.getElementById("generation-progress"),
+    generatedVideo: document.getElementById("generated-video")
   };
 
   function activateTemplate(id) {
@@ -164,34 +170,112 @@
     elements.stage.dataset.guide = state.templateId;
   }
 
-  function setPhoto(file) {
+  function setMedia(file) {
     elements.fileError.textContent = "";
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      elements.fileError.textContent = "请选择 JPG、PNG、WebP 等图片文件。";
-      return;
-    }
-    if (file.size > 12 * 1024 * 1024) {
-      elements.fileError.textContent = "图片请控制在 12 MB 以内。";
-      return;
-    }
+    const validation = core.validateMediaFile(file);
+    if (!validation.ok) { elements.fileError.textContent = validation.error; return; }
     if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
     state.objectUrl = URL.createObjectURL(file);
-    elements.preview.src = state.objectUrl;
-    elements.preview.alt = `本地预览：${file.name}`;
+    state.mediaFile = file;
+    state.mediaKind = validation.kind;
+    if (validation.kind === "video") {
+      elements.preview.hidden = true;
+      elements.videoPreview.hidden = false;
+      elements.videoPreview.src = state.objectUrl;
+      elements.videoPreview.load();
+      elements.format.value = "video";
+      renderGuide();
+    } else {
+      elements.videoPreview.pause();
+      elements.videoPreview.removeAttribute("src");
+      elements.videoPreview.hidden = true;
+      elements.preview.hidden = false;
+      elements.preview.src = state.objectUrl;
+      elements.preview.alt = `本地预览：${file.name}`;
+    }
     elements.photoName.textContent = file.name;
-    openRecommendations("网页本地版不识别你的脸，先按最近核验的抖音热梗给 3 条路线；Skill 模式可按照片里的姿态、服装、道具和场景重新排序。");
+    openRecommendations(`已读取${validation.kind === "video" ? "视频" : "照片"}作本地预览。网页不识别你的脸，先按最近核验的抖音热梗给 3 条路线；Skill 模式可按可见姿态、服装、道具和场景重新排序。`);
   }
 
   function restoreDemo() {
     if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
     state.objectUrl = null;
+    state.mediaFile = null;
+    state.mediaKind = "image";
+    elements.videoPreview.pause();
+    elements.videoPreview.removeAttribute("src");
+    elements.videoPreview.hidden = true;
+    elements.preview.hidden = false;
     elements.preview.src = "./assets/demo-upload.png";
     elements.preview.alt = "原创演示照片：手持篮球站在室内球馆的虚构人物";
     elements.photoName.textContent = "原创演示照片";
     elements.file.value = "";
     elements.fileError.textContent = "";
     openRecommendations("先展示 3 条已核验的抖音热梗路线；网页不做人脸识别，确认后可继续调整。");
+  }
+
+  async function currentReferenceDataUrl() {
+    const media = state.mediaKind === "video" ? elements.videoPreview : elements.preview;
+    if (state.mediaKind === "video" && media.readyState < 2) throw new Error("视频还在加载，请稍后再试。");
+    if (state.mediaKind === "image" && !media.complete) throw new Error("照片还在加载，请稍后再试。");
+    const sourceWidth = state.mediaKind === "video" ? media.videoWidth : media.naturalWidth;
+    const sourceHeight = state.mediaKind === "video" ? media.videoHeight : media.naturalHeight;
+    if (!sourceWidth || !sourceHeight) throw new Error("暂时无法读取素材画面。");
+    const scale = Math.min(1, 1024 / Math.max(sourceWidth, sourceHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(sourceWidth * scale));
+    canvas.height = Math.max(1, Math.round(sourceHeight * scale));
+    canvas.getContext("2d").drawImage(media, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.86);
+  }
+
+  function setGenerationState(message, progress) {
+    elements.generationStatus.textContent = message;
+    elements.generationProgress.style.setProperty("--progress", `${Math.max(0, Math.min(100, Number(progress) || 0))}%`);
+  }
+
+  async function pollVideoJob(id) {
+    for (let attempt = 0; attempt < 80; attempt += 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 3000));
+      const response = await fetch(`./api/video-jobs/${encodeURIComponent(id)}`);
+      const job = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(job.error || "查询生成进度失败。");
+      setGenerationState(job.status === "queued" ? "已排队，等待视频模型开始…" : `正在生成视频：${job.progress || 0}%`, job.progress || 4);
+      if (job.status === "failed") throw new Error((job.error && job.error.message) || "视频生成失败。");
+      if (job.status === "completed") return job;
+    }
+    throw new Error("生成仍在进行，请稍后重试或到服务端查看任务。");
+  }
+
+  async function generateVideo() {
+    elements.generateVideo.disabled = true;
+    elements.generatedVideo.hidden = true;
+    setGenerationState("正在整理参考帧与三镜分镜…", 2);
+    try {
+      const guide = core.buildGuide({ ...guideInput(), format: "video" });
+      const reference = await currentReferenceDataUrl();
+      const response = await fetch("./api/video-jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: core.buildVideoPrompt(guide, elements.videoSeconds.value),
+          seconds: Number(elements.videoSeconds.value),
+          reference_data_url: reference
+        })
+      });
+      const job = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(job.error || "本地生成服务未配置。请按 README 启动 server.py。");
+      setGenerationState("生成任务已创建，正在排队…", job.progress || 4);
+      await pollVideoJob(job.id);
+      elements.generatedVideo.src = `./api/video-jobs/${encodeURIComponent(job.id)}/content`;
+      elements.generatedVideo.hidden = false;
+      setGenerationState("生成完成，可以播放或下载。", 100);
+    } catch (error) {
+      setGenerationState(error.message || "视频生成失败。", 0);
+    } finally {
+      elements.generateVideo.disabled = false;
+    }
   }
 
   async function copyPlan() {
@@ -245,11 +329,12 @@
   elements.customTarget.addEventListener("input", renderGuide);
   elements.format.addEventListener("change", renderGuide);
   elements.intensity.addEventListener("input", renderGuide);
-  elements.file.addEventListener("change", () => setPhoto(elements.file.files[0]));
+  elements.file.addEventListener("change", () => setMedia(elements.file.files[0]));
   elements.restore.addEventListener("click", restoreDemo);
   elements.guideToggle.addEventListener("change", () => { elements.guideLayer.hidden = !elements.guideToggle.checked; });
   elements.copy.addEventListener("click", copyPlan);
   elements.download.addEventListener("click", downloadCard);
+  elements.generateVideo.addEventListener("click", generateVideo);
   elements.reopenRecommendations.addEventListener("click", () => openRecommendations("从已核验的抖音热梗中重新选择；网页不会用你的长相判断“像谁”。"));
   elements.closeRecommendations.addEventListener("click", () => elements.recommendDialog.close());
   elements.chooseMyself.addEventListener("click", () => {
@@ -265,7 +350,7 @@
     event.preventDefault();
     elements.stage.classList.remove("is-dragging");
   }));
-  elements.stage.addEventListener("drop", (event) => setPhoto(event.dataTransfer.files[0]));
+  elements.stage.addEventListener("drop", (event) => setMedia(event.dataTransfer.files[0]));
   window.setTimeout(() => openRecommendations("先展示 3 条已核验的抖音热梗路线；网页不做人脸识别，确认后可继续调整。"), 260);
   window.addEventListener("beforeunload", () => { if (state.objectUrl) URL.revokeObjectURL(state.objectUrl); });
 })();

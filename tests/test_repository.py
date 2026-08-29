@@ -17,6 +17,7 @@ class RepositoryIntegrityTests(unittest.TestCase):
             "styles.css",
             "core.js",
             "app.js",
+            "server.py",
             "assets/demo-upload.png",
             "assets/icon-small.svg",
             "data/trends.json",
@@ -55,6 +56,12 @@ class RepositoryIntegrityTests(unittest.TestCase):
         content = path.read_bytes()
         self.assertGreater(len(content), 100_000)
         self.assertEqual(content[:8], b"\x89PNG\r\n\x1a\n")
+
+    def test_upload_accepts_photo_and_video(self):
+        text = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn('accept="image/*,video/mp4,video/webm,video/quicktime"', text)
+        self.assertIn('id="video-preview"', text)
+        self.assertIn('id="generate-video"', text)
 
 
 if __name__ == "__main__":

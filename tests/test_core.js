@@ -28,4 +28,11 @@ assert.equal(core.normalizeIntensity("nope"), 2);
 assert.equal(core.normalizeIntensity(0), 1);
 assert.equal(core.getTemplate("missing").id, "kobe");
 
-console.log("OK: guide templates, formats, identity boundary, and input normalization");
+assert.deepEqual(core.validateMediaFile({ type: "video/mp4", size: 20_000_000 }).kind, "video");
+assert.equal(core.validateMediaFile({ type: "text/plain", size: 2 }).ok, false);
+assert.match(core.validateMediaFile({ type: "video/mp4", size: 121 * 1024 * 1024 }).error, /120 MB/);
+const videoPrompt = core.buildVideoPrompt(zhang, 8);
+assert.match(videoPrompt, /8 秒竖屏短视频/);
+assert.match(videoPrompt, /不复制公众人物的脸、声音或身份/);
+
+console.log("OK: guide templates, photo/video validation, generation prompt, and identity boundary");

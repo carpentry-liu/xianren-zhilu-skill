@@ -1,8 +1,8 @@
 <div align="center">
   <img src="assets/icon-large.svg" width="112" alt="仙人指路 Skill 图标" />
   <h1>仙人指路.skill</h1>
-  <p><strong>上传一张照片，学会一个名场面。</strong></p>
-  <p>把“我也想拍成那样”拆成能照做的动作、表情、机位、道具和三镜分镜。</p>
+  <p><strong>上传照片或视频，生成一个名场面。</strong></p>
+  <p>先选人物热梗，再得到动作、机位、三镜分镜；配置本地生成服务后可直接生成 AI 视频。</p>
   <p>
     <img alt="Local first" src="https://img.shields.io/badge/photo-本地预览-27695C?style=flat-square" />
     <img alt="No dependencies" src="https://img.shields.io/badge/frontend-零依赖-E14D2A?style=flat-square" />
@@ -13,11 +13,13 @@
 
 ![仙人指路网页工具真实运行截图](docs/assets/xianren-zhilu-overview.png)
 
+![仙人指路 AI 视频生成面板](docs/assets/xianren-video-generator.png)
+
 > 截图来自仓库静态页面的本地实际运行结果。演示人像由图像模型原创生成，不对应任何真人或公众人物；网页没有上传这张照片。
 
 ## 30 秒看懂
 
-你上传自己的照片，仙人先弹出最可能模仿的 3 个人物，每个人物带一个热梗场面、适配理由和难度。确认一条路线后，工具不会只告诉你“再有气场一点”，而是给出能立刻执行的指令：
+你上传自己的照片或视频，仙人先弹出最可能模仿的 3 个人物，每个人物带一个热梗场面、适配理由和难度。确认一条路线后，工具不会只告诉你“再有气场一点”，而是给出能立刻执行的指令：
 
 ```text
 先做：把球从身体正中移到右侧髋部，让肩线和球形成斜向力量线。
@@ -27,7 +29,28 @@
 镜头：机位放在胸口以下，轻微仰拍，保留球与双脚站位。
 ```
 
-网页适合现场快速查路线；`$xianren-zhilu` Skill 能进一步读取照片中真实可见的姿态，指出最值得先改的三个地方。
+网页适合现场快速查路线；`$xianren-zhilu` Skill 能进一步读取素材中真实可见的姿态，指出最值得先改的三个地方。上传视频时可以停在任意画面，再将当前帧作为 AI 视频参考图。
+
+## 直接生成 AI 视频
+
+公开的 GitHub Pages 只负责本地预览和分镜，不能安全保存任何人的视频 API 密钥。仓库因此提供 [`server.py`](server.py)：页面、代理和密钥都运行在你自己的电脑上；密钥只从环境变量读取，不写入浏览器、仓库或配置文件。
+
+```powershell
+$env:OPENAI_API_KEY = "你的本机密钥"
+python server.py
+```
+
+打开 `http://127.0.0.1:8765/`，上传照片或视频、确认人物路线，然后点击“生成 AI 视频”。照片会被缩放成参考图；视频只截取播放器当前画面作为参考图，不会发送整个原视频。页面会轮询任务进度并在完成后直接播放结果。
+
+当前适配器遵循 OpenAI Videos API 的创建、进度查询和内容下载接口，并用 `VIDEO_API_BASE`、`VIDEO_MODEL` 隔离提供方配置：
+
+```powershell
+$env:VIDEO_API_BASE = "https://api.openai.com/v1"
+$env:VIDEO_MODEL = "sora-2"
+```
+
+> [!WARNING]
+> OpenAI 官方文档已将当前 Sora Videos API 标为 Deprecated，并写明计划于 2026-09-24 停止。仓库把服务调用集中在 `server.py`，便于后续替换成其他视频服务；不要把密钥直接写进 `app.js` 或 GitHub Pages。
 
 ## 实时热梗雷达
 
@@ -49,7 +72,7 @@ python scripts/sync_trends.py --check
 
 打开在线工具：[carpentry-liu.github.io/xianren-zhilu-skill](https://carpentry-liu.github.io/xianren-zhilu-skill/)
 
-也可以完全离线运行：
+只使用预览与分镜时也可以完全离线运行：
 
 ```bash
 git clone https://github.com/carpentry-liu/xianren-zhilu-skill.git
@@ -57,7 +80,7 @@ cd xianren-zhilu-skill
 python -m http.server 8765
 ```
 
-访问 `http://127.0.0.1:8765/`。页面自带一张原创演示照片；选择自己的图片后，文件只通过浏览器的本地对象地址显示，不会发送到服务器。
+访问 `http://127.0.0.1:8765/`。页面自带一张原创演示照片；选择自己的照片或视频后，文件只通过浏览器的本地对象地址显示。需要直接生成视频时改用上面的 `python server.py`。
 
 ## 它能给什么
 
@@ -65,7 +88,8 @@ python -m http.server 8765
 | --- | --- |
 | 还没想好学谁 | 先推荐 3 个人物、对应热梗、适配理由与难度，确认后再展开 |
 | 拍一张模仿照 | 身体七个控制点中的三项重点、机位、构图线和道具 |
-| 拍一个短视频 | 起势、转折、定格三镜分镜，以及每一镜的停顿点 |
+| 拍或上传短视频 | 本地播放器、起势/转折/定格三镜分镜，以及当前帧参考 |
+| 直接生成视频 | 本地密钥代理、4/8/12 秒任务、进度查询和成片播放 |
 | 用 AI 修图 | 明确保留本人身份，只改变动作、场景、服装类别与光线的提示词 |
 | 自定义热梗 | 复用最接近的镜头模板，再替换人物或场面描述 |
 | 准备公开发布 | 一句“致敬 / 二创 / 非本人”的披露说明 |
@@ -148,6 +172,7 @@ flowchart LR
 ├── agents/openai.yaml           # Skill 展示信息
 ├── index.html / styles.css      # 本地优先网页工具
 ├── core.js / app.js             # 可测试规则与浏览器交互
+├── server.py                    # 本地静态站与视频 API 密钥代理
 ├── data/trends.json             # 带来源和核验时间的抖音趋势快照
 ├── scripts/sync_trends.py       # 校验并生成浏览器数据包
 ├── assets/demo-upload.png       # 原创虚构人物演示图
@@ -160,6 +185,7 @@ flowchart LR
 node --check core.js
 node --check app.js
 node tests/test_core.js
+python -m unittest tests.test_video_server -v
 python scripts/sync_trends.py --check
 python -m unittest discover -s tests -v
 ```

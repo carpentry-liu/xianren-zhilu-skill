@@ -202,5 +202,30 @@
     };
   }
 
-  return { templates, buildGuide, clean, normalizeIntensity, getTemplate, getRecommendations };
+  function validateMediaFile(file) {
+    if (!file || typeof file.type !== "string") return { ok: false, kind: null, error: "请选择照片或视频文件。" };
+    const kind = file.type.startsWith("image/") ? "image" : file.type.startsWith("video/") ? "video" : null;
+    if (!kind) return { ok: false, kind: null, error: "支持 JPG、PNG、WebP、MP4、WebM 等照片或视频。" };
+    const limit = kind === "image" ? 15 * 1024 * 1024 : 120 * 1024 * 1024;
+    if (Number(file.size || 0) > limit) {
+      return { ok: false, kind, error: kind === "image" ? "照片请控制在 15 MB 以内。" : "视频请控制在 120 MB 以内。" };
+    }
+    return { ok: true, kind, error: "" };
+  }
+
+  function buildVideoPrompt(guide, seconds) {
+    const duration = [4, 8, 12].includes(Number(seconds)) ? Number(seconds) : 8;
+    return [
+      `生成一段 ${duration} 秒竖屏短视频，画面人物始终保持为用户上传素材中的本人。`,
+      `场面受“${guide.target}”启发，只迁移动作、节奏、构图与氛围，不复制公众人物的脸、声音或身份。`,
+      `动作：${guide.pose}`,
+      `表情：${guide.expression}`,
+      `镜头：${guide.camera}`,
+      `场景：${guide.scene}`,
+      `分镜：${guide.shots.join("；")}`,
+      "自然运动、手部结构正确、无品牌标识、无水印、无虚假代言，结尾留出半秒定格。"
+    ].join("\n");
+  }
+
+  return { templates, buildGuide, buildVideoPrompt, clean, normalizeIntensity, getTemplate, getRecommendations, validateMediaFile };
 });
