@@ -3,9 +3,9 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="仙人指路.skill：上传照片或视频，获得热梗模仿路线，并可连接本地生成服务直接生成视频。">
+    <meta name="description" content="仙人指路.skill：先分析上传的照片或视频，再实时检索热梗，推荐 3 条既适合素材又有热度的模仿路线。">
     <meta name="theme-color" content="#1d1b17">
-    <title>仙人指路.skill｜上传照片或视频，生成一个名场面</title>
+    <title>仙人指路.skill｜先读素材，再找最适合你的热梗</title>
     <link rel="icon" href="./assets/icon-small.svg" type="image/svg+xml">
     <link rel="stylesheet" href="./styles.css">
   </head>
@@ -23,7 +23,7 @@
           <a href="#how-it-works">怎么工作</a>
           <a href="#skill-mode">Skill 模式</a>
         </nav>
-        <p class="local-badge"><span aria-hidden="true">●</span> 素材仅在本地预览</p>
+        <p class="local-badge"><span aria-hidden="true">●</span> 密钥留在本机服务</p>
       </div>
     </header>
 
@@ -31,8 +31,8 @@
       <section class="hero container" aria-labelledby="hero-title">
         <div class="hero-copy">
           <p class="kicker"><span>新手友好</span> 照片 / 视频 / AI 成片</p>
-          <h1 id="hero-title">上传照片或视频，<br><em>生成一个名场面。</em></h1>
-          <p class="hero-lead">先看素材，再从 3 条人物热梗路线里确认一个。你可以照着动作与分镜拍，也可以连接本地生成服务直接得到 AI 视频。</p>
+          <h1 id="hero-title">先读懂这份素材，<br><em>再追对那个热梗。</em></h1>
+          <p class="hero-lead">上传照片或视频，AI 先拆解动作、构图、服装、道具与场景，再实时检索热梗，推荐 3 条既适合这份素材、也更可能有热度的模仿路线。</p>
           <div class="hero-actions">
             <a class="primary-button" href="#studio">让仙人指个路 <span aria-hidden="true">↗</span></a>
             <span>自带原创演示素材，可直接体验</span>
@@ -41,11 +41,11 @@
         <aside class="hero-board" aria-label="产品原则">
           <span class="board-tape" aria-hidden="true"></span>
           <p class="board-number">01</p>
-          <h2>模仿场面<br>不冒充本人</h2>
+          <h2>先看画面<br>再查热度</h2>
           <ul>
-            <li>保留你的脸与身份</li>
-            <li>拆解动作和镜头语言</li>
-            <li>发布时说明致敬 / 二创</li>
+            <li>只分析可见画面信息</li>
+            <li>匹配度 × 热度 × 可复刻性</li>
+            <li>最后由你确认人物路线</li>
           </ul>
           <p class="board-mark">指 · 路</p>
         </aside>
@@ -56,9 +56,9 @@
           <div class="section-intro">
             <div><p>现场工作台</p><h2>三步，找到你的模仿路线</h2></div>
             <ol aria-label="操作步骤">
-              <li><span>1</span>放素材</li>
-              <li><span>2</span>选场面</li>
-              <li><span>3</span>照着拍</li>
+              <li><span>1</span>上传素材</li>
+              <li><span>2</span>分析 + 搜热点</li>
+              <li><span>3</span>确认路线</li>
             </ol>
           </div>
 
@@ -87,21 +87,28 @@
                   <span aria-hidden="true">＋</span> 上传照片 / 视频
                 </label>
               </div>
-              <p class="privacy-note"><span aria-hidden="true">⌁</span> 素材默认只在本地预览。只有你主动点击“生成 AI 视频”时，当前参考帧才会发送到自己配置的生成服务。</p>
+              <div class="analysis-action-row">
+                <button id="analyze-media" type="button" class="analysis-button">分析当前素材 <span aria-hidden="true">↗</span></button>
+                <p id="analysis-capability" class="capability" data-state="checking">正在检查分析服务…</p>
+              </div>
+              <p class="privacy-note"><span aria-hidden="true">⌁</span> 预览留在浏览器。点击分析后，照片或视频关键帧会发送到你配置的本机 AI 服务；密钥不会进入网页或仓库。</p>
               <p id="file-error" class="file-error" role="alert"></p>
             </section>
 
             <section class="control-panel panel" aria-labelledby="target-title">
               <div class="panel-heading">
-                <div><span class="step-mark">STEP 02</span><h3 id="target-title">你想学谁的哪一刻</h3></div>
-                <button id="reopen-recommendations" type="button" class="text-button">重看 3 条推荐</button>
+                <div><span class="step-mark">STEP 02</span><h3 id="target-title">分析后再选，不先猜人物</h3></div>
+                <button id="reopen-recommendations" type="button" class="text-button">重新分析素材</button>
               </div>
-              <p id="route-status" class="route-status"><span aria-hidden="true">✓</span> 演示路线：科比式赛场回眸</p>
-              <div id="template-list" class="template-list" aria-label="人物场面模板"></div>
-              <label class="field">
-                <span>或者自定义人物 / 热梗</span>
-                <input id="custom-target" type="text" maxlength="48" placeholder="例如：某场发布会上的经典摊手">
-              </label>
+              <p id="route-status" class="route-status" data-kind="waiting"><span aria-hidden="true">○</span> 等待上传并分析素材</p>
+              <details id="manual-route" class="manual-route">
+                <summary>我已经知道想拍谁 / 手动指定</summary>
+                <div id="template-list" class="template-list" aria-label="手动人物场面示例"></div>
+                <label class="field">
+                  <span>自定义人物 / 热梗</span>
+                  <input id="custom-target" type="text" maxlength="48" placeholder="例如：某场发布会上的经典摊手">
+                </label>
+              </details>
               <div class="field-row">
                 <label class="field">
                   <span>我要做</span>
@@ -119,11 +126,11 @@
               </div>
               <div class="quick-cue">
                 <span>先做这一件事</span>
-                <p id="first-cue">—</p>
+                <p id="first-cue">上传后先分析素材；没有结果前不套人物模板。</p>
               </div>
             </section>
 
-            <section class="plan-panel panel" aria-labelledby="plan-target">
+            <section id="plan-panel" class="plan-panel panel" aria-labelledby="plan-target" hidden>
               <div class="plan-header">
                 <div><span class="step-mark step-mark--dark">STEP 03 / 你的路线</span><h3 id="plan-target">—</h3></div>
                 <span id="plan-tag" class="plan-tag">—</span>
@@ -183,11 +190,11 @@
         <div class="container skill-grid">
           <div>
             <p class="kicker kicker--light">为什么还要做成 Skill</p>
-            <h2>网页给模板，<br>Skill 真正看你的素材。</h2>
+            <h2>网页和 Skill，<br>都先真正看素材。</h2>
           </div>
           <div class="skill-copy">
-            <p>普通提示词容易只说“更有气场”。Skill 会先区分照片或视频里真实可见的姿态，再挑影响最大的三个差距，给动作、机位、安全发布说明和视频生成提示。</p>
-            <code>使用 $xianren-zhilu 模仿科比式赛场回眸。先看我的照片，只告诉我最该改的三个地方。</code>
+            <p>它不会先套固定人物。没有指定目标时，先从照片或视频关键帧提取可见证据，再检索当前热点，把素材匹配度、热度和可复刻性一起排序，只给 3 个候选。</p>
+            <code>使用 $xianren-zhilu：先分析我上传的视频，再实时搜索最近的热梗，给我最适合跟拍的 3 个人物路线和依据。</code>
             <a href="https://github.com/carpentry-liu/xianren-zhilu-skill#安装-skill">安装项目级 Skill <span aria-hidden="true">↗</span></a>
           </div>
         </div>
@@ -207,23 +214,26 @@
         <div class="recommend-header">
           <div>
             <span class="step-mark">仙人先指三条路</span>
-            <h2 id="recommend-title">你最可能跟拍的 3 个抖音人物</h2>
-            <p id="recommend-basis">先展示 3 条已核验的抖音热梗路线；确认后再展开完整方案。</p>
+            <h2 id="recommend-title">基于这份素材，动态找 3 条路</h2>
+            <p id="recommend-basis">先分析画面，再搜索当前热梗；没有真实分析结果，就不展示候选。</p>
           </div>
           <button id="close-recommendations" type="button" class="dialog-close" aria-label="关闭推荐">×</button>
         </div>
+        <div class="analysis-status" aria-live="polite">
+          <span id="analysis-progress" class="analysis-progress" style="--analysis-progress:0%"></span>
+          <p id="analysis-stage">等待分析素材</p>
+        </div>
+        <div id="analysis-observations" class="analysis-observations" hidden></div>
         <div id="recommend-list" class="recommend-list"></div>
         <div class="recommend-footer">
-          <p><span aria-hidden="true">◎</span> 只按姿态、服装、道具和场景推荐，不按长相判断“像谁”。<small id="trend-freshness"></small></p>
+          <p><span aria-hidden="true">◎</span> 只按姿态、动作、服装、道具和场景匹配，不做人脸身份识别，也不按长相判断“像谁”。<small id="trend-freshness"></small></p>
           <div class="recommend-footer__actions">
-            <a class="live-trend-link" href="https://www.douyin.com/search/%E7%83%AD%E6%A2%97%20%E6%A8%A1%E4%BB%BF%20%E6%8C%91%E6%88%98" target="_blank" rel="noopener noreferrer">打开抖音实时搜索 ↗</a>
-            <button id="choose-myself" type="button" class="secondary-button">我想自己选</button>
+            <button id="choose-myself" type="button" class="secondary-button">我已经指定人物</button>
           </div>
         </div>
       </div>
     </dialog>
 
-    <script src="./data/trends.js"></script>
     <script src="./core.js"></script>
     <script src="./app.js"></script>
   </body>

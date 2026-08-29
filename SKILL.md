@@ -1,6 +1,6 @@
 ---
 name: xianren-zhilu
-description: Turn a user-provided photo or video and a target celebrity, meme figure, or archetype into practical pose, camera, storyboard, and optional AI-video guidance. Use for homage or parody planning, not deceptive face swaps, voice cloning, or impersonation.
+description: Analyze a user-provided photo or video, discover three currently relevant meme or public-figure scene routes that fit its visible pose and setting, then produce practical pose, camera, storyboard, and optional AI-video guidance after confirmation. Also supports a user-specified target. Use for homage or parody planning, not deceptive face swaps, voice cloning, or impersonation.
 ---
 
 # 仙人指路
@@ -9,13 +9,21 @@ Help the user recreate the recognizable **scene language** of a public figure, m
 
 ## Start from the request
 
-Use the supplied photo or video when one exists. For video, inspect representative moments rather than judging from one frame; note the strongest standing, gesture, and expression beat. Ask only for a missing detail that materially changes the plan: the target, whether the output is a photo/video/AI-edit prompt/generated video, or a hard constraint such as available space. If the user has not uploaded media, provide a generic plan and say which framing would make media-specific feedback possible.
+Use the supplied photo or video when one exists. For video, inspect representative moments rather than judging from one frame; note the strongest stance, gesture, movement, and expression beat. Ask only for a missing detail that materially changes the plan: the output type or a hard constraint such as available space. If the user has not uploaded media, explain that personalized ranking requires media and say which framing would make analysis possible.
 
 Do not claim to see body position, lighting, clothing, or background details that are not visible. Separate observations about the uploaded photo from proposed changes.
 
-If the user supplies media but no target, **recommend exactly three people before building the full route**. Rank them only from visible pose, clothing category, props, background, delivery rhythm, and the requested mood—not facial resemblance, assumed gender, ethnicity, age, disability, or other sensitive traits. For each recommendation give: the person, a short meme/scene hook, one visible reason it fits, and difficulty. Ask the user to confirm one; stop before the detailed route until they confirm. If the user already names a target, skip this recommendation gate.
+If the user supplies media but no target, use this order and do not collapse the steps:
 
-When the user asks for current, latest, trending, or Douyin recommendations, browse the internet during that request before choosing the three people. Prefer direct Douyin pages, show the verification time and links, and never describe the bundled snapshot as real-time. If browsing is unavailable, disclose that limitation and use [`data/trends.json`](data/trends.json) only as a dated fallback. Read [references/trend-radar.md](references/trend-radar.md) for discovery queries, ranking, and repository refresh rules.
+1. Describe only visible framing, pose, action, clothing category, props, setting, expression, and motion rhythm.
+2. Search current public trend sources for recognizable, safe, reproducible scene routes.
+3. Rank the intersection: media fit 55%, current heat 30%, reproducibility and safety 15%.
+4. Recommend **exactly three distinct people** before building the full route. For each give the scene hook, visible match reason, current-heat reason, difficulty, source link, and verification time.
+5. Ask the user to confirm one; stop before the detailed route until they confirm.
+
+Never choose the three from a fixed character catalog or present a cached list as if it were personalized analysis. Rank only from the visible evidence above—not facial identity or resemblance, assumed gender, ethnicity, age, disability, or other sensitive traits. If the user already names a target, skip the recommendation gate but still analyze the media before giving corrections.
+
+When the user asks for current, latest, trending, or Douyin recommendations—or supplies media without a target—browse the internet during that request before choosing the three people. Prefer direct Douyin pages, then corroborating Weibo, Bilibili, Xiaohongshu, or reliable reporting. Show verification time and links. If browsing is unavailable, say that current heat cannot be ranked; offer media observations or let the user name a target, but **do not substitute fixed names**. [`data/trends.json`](data/trends.json) is a dated development fixture, never a personalized fallback. Read [references/trend-radar.md](references/trend-radar.md) for discovery queries, ranking, and repository refresh rules.
 
 ## Build the route
 

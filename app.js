@@ -2,7 +2,16 @@
   "use strict";
 
   const core = window.XianrenCore;
-  const state = { templateId: "kobe", objectUrl: null, mediaFile: null, mediaKind: "image", generationTimer: null };
+  const state = {
+    templateId: null,
+    activeRecommendation: null,
+    analysisResult: null,
+    objectUrl: null,
+    mediaFile: null,
+    mediaKind: "image",
+    analyzing: false
+  };
+
   const elements = {
     templateList: document.getElementById("template-list"),
     customTarget: document.getElementById("custom-target"),
@@ -18,6 +27,9 @@
     guideToggle: document.getElementById("guide-toggle"),
     guideLayer: document.getElementById("guide-layer"),
     restore: document.getElementById("restore-demo"),
+    analyzeMedia: document.getElementById("analyze-media"),
+    analysisCapability: document.getElementById("analysis-capability"),
+    planPanel: document.getElementById("plan-panel"),
     first: document.getElementById("first-cue"),
     target: document.getElementById("plan-target"),
     tag: document.getElementById("plan-tag"),
@@ -34,6 +46,9 @@
     recommendDialog: document.getElementById("recommend-dialog"),
     recommendList: document.getElementById("recommend-list"),
     recommendBasis: document.getElementById("recommend-basis"),
+    analysisObservations: document.getElementById("analysis-observations"),
+    analysisStage: document.getElementById("analysis-stage"),
+    analysisProgress: document.getElementById("analysis-progress"),
     reopenRecommendations: document.getElementById("reopen-recommendations"),
     closeRecommendations: document.getElementById("close-recommendations"),
     chooseMyself: document.getElementById("choose-myself"),
@@ -46,21 +61,42 @@
     generatedVideo: document.getElementById("generated-video")
   };
 
+  function setRouteStatus(message, kind) {
+    elements.routeStatus.className = `route-status${kind ? ` route-status--${kind}` : ""}`;
+    elements.routeStatus.replaceChildren();
+    const mark = document.createElement("span");
+    mark.setAttribute("aria-hidden", "true");
+    mark.textContent = kind === "error" ? "!" : kind === "ready" ? "✓" : "→";
+    elements.routeStatus.append(mark, document.createTextNode(` ${message}`));
+  }
+
   function activateTemplate(id) {
     state.templateId = id;
+    state.activeRecommendation = null;
     elements.customTarget.value = "";
     elements.templateList.querySelectorAll("button").forEach((item) => item.setAttribute("aria-pressed", String(item.dataset.template === id)));
+    elements.planPanel.hidden = false;
     renderGuide();
+  }
+
+  function activateRecommendation(recommendation) {
+    state.templateId = null;
+    state.activeRecommendation = recommendation;
+    elements.customTarget.value = "";
+    elements.templateList.querySelectorAll("button").forEach((item) => item.setAttribute("aria-pressed", "false"));
+    elements.planPanel.hidden = false;
+    renderGuide();
+    setRouteStatus(`已确认：${recommendation.person}式${recommendation.scene}`, "ready");
   }
 
   function renderTemplates() {
     const fragment = document.createDocumentFragment();
-    core.templates.forEach((template) => {
+    core.templates.slice(0, 4).forEach((template) => {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "template-chip";
       button.dataset.template = template.id;
-      button.setAttribute("aria-pressed", String(template.id === state.templateId));
+      button.setAttribute("aria-pressed", "false");
       const name = document.createElement("strong");
       name.textContent = template.person;
       const scene = document.createElement("span");
@@ -68,76 +104,114 @@
       button.append(name, scene);
       button.addEventListener("click", () => {
         activateTemplate(template.id);
-        elements.routeStatus.innerHTML = "";
-        const mark = document.createElement("span");
-        mark.setAttribute("aria-hidden", "true");
-        mark.textContent = "✓";
-        elements.routeStatus.append(mark, document.createTextNode(` 已确认：${template.person}式${template.scene}`));
+        setRouteStatus(`你主动选择了：${template.person}式${template.scene}`, "ready");
       });
       fragment.appendChild(button);
     });
     elements.templateList.replaceChildren(fragment);
   }
 
-  function renderRecommendations() {
+  function textNode(tag, className, copy) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.textContent = copy;
+    return node;
+  }
+
+  function renderAnalysisObservations(analysis) {
+    const entries = [
+      ["构图", analysis.framing],
+      ["姿态", analysis.pose],
+      ["动作", analysis.action],
+      ["服装 / 道具", [analysis.clothing, analysis.props].filter(Boolean).join("；")],
+      ["场景", analysis.setting],
+      ["表情 / 节奏", [analysis.expression, analysis.motion].filter(Boolean).join("；")]
+    ];
     const fragment = document.createDocumentFragment();
-    core.getRecommendations(window.XianrenTrends).forEach((recommendation) => {
+    entries.forEach(([label, value]) => {
+      const item = document.createElement("div");
+      item.append(textNode("span", "", label), textNode("p", "", value || "画面信息不足"));
+      fragment.appendChild(item);
+    });
+    elements.analysisObservations.replaceChildren(fragment);
+    elements.analysisObservations.hidden = false;
+  }
+
+  function renderRecommendations(result) {
+    const recommendations = core.getRecommendations(result);
+    if (recommendations.length !== 3) throw new Error("分析服务没有返回完整的 3 个候选，请重新分析。");
+    const fragment = document.createDocumentFragment();
+    recommendations.forEach((recommendation) => {
       const card = document.createElement("article");
       card.className = "recommend-card";
       const meta = document.createElement("div");
-      const rank = document.createElement("span");
-      rank.className = "recommend-rank";
-      rank.textContent = `0${recommendation.rank}`;
-      const difficulty = document.createElement("span");
-      difficulty.className = "recommend-difficulty";
-      difficulty.textContent = recommendation.difficulty;
-      meta.append(rank, difficulty);
-      const title = document.createElement("h3");
-      title.textContent = recommendation.person;
-      const scene = document.createElement("strong");
-      scene.textContent = recommendation.scene;
-      const meme = document.createElement("p");
-      meme.className = "recommend-meme";
-      meme.textContent = recommendation.meme;
-      const fit = document.createElement("p");
-      fit.className = "recommend-fit";
-      fit.textContent = recommendation.fit;
-      const source = document.createElement("a");
-      source.className = "recommend-source";
-      source.href = recommendation.trendSource;
-      source.target = "_blank";
-      source.rel = "noopener noreferrer";
-      source.textContent = `抖音线索 · 核验 ${recommendation.verifiedOn}`;
-      const confirm = document.createElement("button");
+      meta.append(
+        textNode("span", "recommend-rank", `0${recommendation.rank}`),
+        textNode("span", "recommend-difficulty", recommendation.difficulty)
+      );
+      const title = textNode("h3", "", recommendation.person);
+      const scene = textNode("strong", "", recommendation.scene);
+      const meme = textNode("p", "recommend-meme", recommendation.meme);
+      const fitBlock = document.createElement("div");
+      fitBlock.className = "recommend-evidence";
+      fitBlock.append(textNode("span", "", "素材适配"), textNode("p", "", recommendation.fit));
+      const trendBlock = document.createElement("div");
+      trendBlock.className = "recommend-evidence recommend-evidence--trend";
+      trendBlock.append(textNode("span", "", recommendation.heatLabel), textNode("p", "", recommendation.trendReason));
+      let source;
+      if (recommendation.trendSource) {
+        source = document.createElement("a");
+        source.href = recommendation.trendSource;
+        source.target = "_blank";
+        source.rel = "noopener noreferrer";
+        source.className = "recommend-source";
+        source.textContent = `${recommendation.sourceTitle} · ${recommendation.sourceDate}`;
+      } else {
+        source = textNode("span", "recommend-source", "来源链接未通过校验");
+      }
+      const confirm = textNode("button", "recommend-confirm", `确认：按这条路线拍`);
       confirm.type = "button";
-      confirm.className = "recommend-confirm";
-      confirm.textContent = `确认：就模仿 ${recommendation.person}`;
       confirm.addEventListener("click", () => {
-        activateTemplate(recommendation.id);
-        elements.routeStatus.innerHTML = "";
-        const mark = document.createElement("span");
-        mark.setAttribute("aria-hidden", "true");
-        mark.textContent = "✓";
-        elements.routeStatus.append(mark, document.createTextNode(` 已确认：${recommendation.person}式${recommendation.scene}`));
+        activateRecommendation(recommendation);
         elements.recommendDialog.close();
-        elements.routeStatus.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        elements.planPanel.scrollIntoView({ block: "start", behavior: "smooth" });
       });
-      card.append(meta, title, scene, meme, fit, source, confirm);
+      card.append(meta, title, scene, meme, fitBlock, trendBlock, source, confirm);
       fragment.appendChild(card);
     });
     elements.recommendList.replaceChildren(fragment);
   }
 
-  function openRecommendations(basis) {
-    elements.recommendBasis.textContent = basis;
-    elements.trendFreshness.textContent = `网页快照核验：${window.XianrenTrends.updated_at.slice(0, 10)}`;
-    renderRecommendations();
+  function openAnalysisDialog() {
     if (!elements.recommendDialog.open) elements.recommendDialog.showModal();
+  }
+
+  function setAnalysisState(message, progress, error) {
+    elements.analysisStage.textContent = message;
+    elements.analysisProgress.style.setProperty("--analysis-progress", `${Math.max(0, Math.min(100, Number(progress) || 0))}%`);
+    elements.analysisStage.classList.toggle("is-error", Boolean(error));
+  }
+
+  function renderAnalysisLoading(kind) {
+    elements.recommendBasis.textContent = `${kind === "video" ? "抽取 3 个代表帧" : "读取照片"}，再结合近期热度动态排序；不会套用固定人物名单。`;
+    elements.trendFreshness.textContent = "本次结果尚未生成";
+    elements.analysisObservations.hidden = true;
+    elements.analysisObservations.replaceChildren();
+    const fragment = document.createDocumentFragment();
+    for (let index = 0; index < 3; index += 1) {
+      const card = document.createElement("article");
+      card.className = "recommend-card recommend-card--loading";
+      card.append(textNode("span", "recommend-rank", `0${index + 1}`), textNode("h3", "", "正在寻找候选"), textNode("p", "", "画面适配 × 实时热度 × 可复刻性"));
+      fragment.appendChild(card);
+    }
+    elements.recommendList.replaceChildren(fragment);
+    setAnalysisState("01 / 正在读取素材画面…", 14, false);
   }
 
   function guideInput() {
     return {
       templateId: state.templateId,
+      template: state.activeRecommendation,
       customTarget: elements.customTarget.value,
       format: elements.format.value,
       intensity: elements.intensity.value
@@ -145,6 +219,7 @@
   }
 
   function renderGuide() {
+    if (!state.templateId && !state.activeRecommendation) return;
     const guide = core.buildGuide(guideInput());
     elements.first.textContent = guide.first;
     elements.target.textContent = guide.target;
@@ -159,18 +234,22 @@
     elements.disclosure.textContent = guide.disclosure;
     elements.shots.replaceChildren(...guide.shots.map((shot, index) => {
       const item = document.createElement("li");
-      const number = document.createElement("span");
-      number.textContent = `0${index + 1}`;
-      const copy = document.createElement("p");
-      copy.textContent = shot;
-      item.append(number, copy);
+      item.append(textNode("span", "", `0${index + 1}`), textNode("p", "", shot));
       return item;
     }));
     elements.intensityLabel.textContent = guide.intensityText;
-    elements.stage.dataset.guide = state.templateId;
+    elements.stage.dataset.guide = state.activeRecommendation ? "dynamic" : state.templateId;
   }
 
-  function setMedia(file) {
+  function waitFor(target, eventName, timeoutMs) {
+    return new Promise((resolve, reject) => {
+      const timer = window.setTimeout(() => reject(new Error("素材读取超时，请换一个较小的文件。")), timeoutMs || 8000);
+      target.addEventListener(eventName, () => { window.clearTimeout(timer); resolve(); }, { once: true });
+      target.addEventListener("error", () => { window.clearTimeout(timer); reject(new Error("无法读取该素材。")); }, { once: true });
+    });
+  }
+
+  async function setMedia(file) {
     elements.fileError.textContent = "";
     if (!file) return;
     const validation = core.validateMediaFile(file);
@@ -179,13 +258,17 @@
     state.objectUrl = URL.createObjectURL(file);
     state.mediaFile = file;
     state.mediaKind = validation.kind;
+    state.analysisResult = null;
+    state.activeRecommendation = null;
+    state.templateId = null;
+    elements.planPanel.hidden = true;
     if (validation.kind === "video") {
       elements.preview.hidden = true;
       elements.videoPreview.hidden = false;
       elements.videoPreview.src = state.objectUrl;
       elements.videoPreview.load();
       elements.format.value = "video";
-      renderGuide();
+      if (elements.videoPreview.readyState < 1) await waitFor(elements.videoPreview, "loadedmetadata", 12000);
     } else {
       elements.videoPreview.pause();
       elements.videoPreview.removeAttribute("src");
@@ -193,9 +276,11 @@
       elements.preview.hidden = false;
       elements.preview.src = state.objectUrl;
       elements.preview.alt = `本地预览：${file.name}`;
+      if (!elements.preview.complete) await waitFor(elements.preview, "load", 8000);
     }
     elements.photoName.textContent = file.name;
-    openRecommendations(`已读取${validation.kind === "video" ? "视频" : "照片"}作本地预览。网页不识别你的脸，先按最近核验的抖音热梗给 3 条路线；Skill 模式可按可见姿态、服装、道具和场景重新排序。`);
+    setRouteStatus("素材已读取，正在分析画面并搜索近期热梗…", "working");
+    await analyzeCurrentMedia();
   }
 
   function restoreDemo() {
@@ -203,6 +288,9 @@
     state.objectUrl = null;
     state.mediaFile = null;
     state.mediaKind = "image";
+    state.analysisResult = null;
+    state.activeRecommendation = null;
+    state.templateId = null;
     elements.videoPreview.pause();
     elements.videoPreview.removeAttribute("src");
     elements.videoPreview.hidden = true;
@@ -212,22 +300,95 @@
     elements.photoName.textContent = "原创演示照片";
     elements.file.value = "";
     elements.fileError.textContent = "";
-    openRecommendations("先展示 3 条已核验的抖音热梗路线；网页不做人脸识别，确认后可继续调整。");
+    elements.planPanel.hidden = true;
+    setRouteStatus("这是原创演示素材。点击“分析当前素材”后才会生成动态候选。", "idle");
+  }
+
+  function canvasFrame(media, maxSide) {
+    const width = state.mediaKind === "video" ? media.videoWidth : media.naturalWidth;
+    const height = state.mediaKind === "video" ? media.videoHeight : media.naturalHeight;
+    if (!width || !height) throw new Error("暂时无法读取素材画面。");
+    const scale = Math.min(1, (maxSide || 1024) / Math.max(width, height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    canvas.getContext("2d").drawImage(media, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.82);
   }
 
   async function currentReferenceDataUrl() {
     const media = state.mediaKind === "video" ? elements.videoPreview : elements.preview;
     if (state.mediaKind === "video" && media.readyState < 2) throw new Error("视频还在加载，请稍后再试。");
     if (state.mediaKind === "image" && !media.complete) throw new Error("照片还在加载，请稍后再试。");
-    const sourceWidth = state.mediaKind === "video" ? media.videoWidth : media.naturalWidth;
-    const sourceHeight = state.mediaKind === "video" ? media.videoHeight : media.naturalHeight;
-    if (!sourceWidth || !sourceHeight) throw new Error("暂时无法读取素材画面。");
-    const scale = Math.min(1, 1024 / Math.max(sourceWidth, sourceHeight));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(sourceWidth * scale));
-    canvas.height = Math.max(1, Math.round(sourceHeight * scale));
-    canvas.getContext("2d").drawImage(media, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.86);
+    return canvasFrame(media, 1024);
+  }
+
+  async function seekVideo(time) {
+    const video = elements.videoPreview;
+    if (Math.abs(video.currentTime - time) < 0.04) return;
+    const complete = waitFor(video, "seeked", 8000);
+    video.currentTime = time;
+    await complete;
+  }
+
+  async function analysisFrames() {
+    if (state.mediaKind !== "video") return [await currentReferenceDataUrl()];
+    const video = elements.videoPreview;
+    if (!Number.isFinite(video.duration) || video.duration <= 0) throw new Error("无法读取视频时长。");
+    const originalTime = video.currentTime;
+    const wasPaused = video.paused;
+    video.pause();
+    const times = [0.12, 0.5, 0.86].map((ratio) => Math.min(video.duration - 0.05, Math.max(0, video.duration * ratio)));
+    const frames = [];
+    for (let index = 0; index < times.length; index += 1) {
+      setAnalysisState(`01 / 正在抽取视频代表帧 ${index + 1} / ${times.length}…`, 10 + index * 12, false);
+      await seekVideo(times[index]);
+      frames.push(canvasFrame(video, 896));
+    }
+    await seekVideo(Math.min(originalTime, Math.max(0, video.duration - 0.05))).catch(() => {});
+    if (!wasPaused) video.play().catch(() => {});
+    return frames;
+  }
+
+  async function analyzeCurrentMedia() {
+    if (state.analyzing) return;
+    state.analyzing = true;
+    elements.analyzeMedia.disabled = true;
+    openAnalysisDialog();
+    renderAnalysisLoading(state.mediaKind);
+    try {
+      const frames = await analysisFrames();
+      setAnalysisState("02 / 已读画面，正在检索近期人物热梗…", 52, false);
+      const response = await fetch("./api/recommendations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ media_kind: state.mediaKind, frames })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        if (response.status === 404 || response.status === 405) throw new Error("当前是静态展示版，没有视觉分析后端。请按 README 在本机运行 server.py；页面不会用固定名单冒充分析结果。");
+        throw new Error(result.error || "素材分析失败，请稍后重试。");
+      }
+      setAnalysisState("03 / 正在按素材适配与热度证据排序…", 84, false);
+      state.analysisResult = result;
+      renderAnalysisObservations(result.analysis || {});
+      renderRecommendations(result);
+      elements.recommendBasis.textContent = result.analysis.summary || "已完成素材分析和实时热点检索。";
+      elements.trendFreshness.textContent = `实时检索 · ${result.model || "视觉模型"} · ${new Date().toLocaleString("zh-CN", { hour12: false })}`;
+      setAnalysisState("分析完成：以下 3 人由本次素材和实时搜索共同决定。", 100, false);
+      setRouteStatus("分析完成，请从 3 条动态路线中确认一条。", "ready");
+    } catch (error) {
+      const message = error.message || "素材分析失败。";
+      setAnalysisState(message, 0, true);
+      elements.recommendBasis.textContent = "没有生成候选。修复服务连接后重新分析；这里不会退回固定人物名单。";
+      elements.trendFreshness.textContent = "未生成分析结果";
+      elements.recommendList.replaceChildren();
+      elements.analysisObservations.hidden = true;
+      setRouteStatus(message, "error");
+    } finally {
+      state.analyzing = false;
+      elements.analyzeMedia.disabled = false;
+    }
   }
 
   function setGenerationState(message, progress) {
@@ -249,6 +410,7 @@
   }
 
   async function generateVideo() {
+    if (!state.templateId && !state.activeRecommendation) return;
     elements.generateVideo.disabled = true;
     elements.generatedVideo.hidden = true;
     setGenerationState("正在整理参考帧与三镜分镜…", 2);
@@ -258,11 +420,7 @@
       const response = await fetch("./api/video-jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: core.buildVideoPrompt(guide, elements.videoSeconds.value),
-          seconds: Number(elements.videoSeconds.value),
-          reference_data_url: reference
-        })
+        body: JSON.stringify({ prompt: core.buildVideoPrompt(guide, elements.videoSeconds.value), seconds: Number(elements.videoSeconds.value), reference_data_url: reference })
       });
       const job = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(job.error || "本地生成服务未配置。请按 README 启动 server.py。");
@@ -279,16 +437,9 @@
   }
 
   async function copyPlan() {
+    if (!state.templateId && !state.activeRecommendation) return;
     const guide = core.buildGuide(guideInput());
-    const text = [
-      `仙人指路｜${guide.target}`,
-      `先做：${guide.first}`,
-      `动作：${guide.pose}`,
-      `表情：${guide.expression}`,
-      `镜头：${guide.camera}`,
-      `场景：${guide.scene}`,
-      `发布说明：${guide.disclosure}`
-    ].join("\n\n");
+    const text = [`仙人指路｜${guide.target}`, `先做：${guide.first}`, `动作：${guide.pose}`, `表情：${guide.expression}`, `镜头：${guide.camera}`, `场景：${guide.scene}`, `发布说明：${guide.disclosure}`].join("\n\n");
     try {
       await navigator.clipboard.writeText(text);
       elements.copy.textContent = "已复制";
@@ -301,21 +452,9 @@
   }
 
   function downloadCard() {
+    if (!state.templateId && !state.activeRecommendation) return;
     const guide = core.buildGuide(guideInput());
-    const text = [
-      `仙人指路｜${guide.target}`,
-      "",
-      `先做这一件事：${guide.first}`,
-      `动作：${guide.pose}`,
-      `表情：${guide.expression}`,
-      `镜头：${guide.camera}`,
-      `场景：${guide.scene}`,
-      "",
-      "三镜分镜：",
-      ...guide.shots.map((shot, index) => `${index + 1}. ${shot}`),
-      "",
-      `发布说明：${guide.disclosure}`
-    ].join("\n");
+    const text = [`仙人指路｜${guide.target}`, "", `先做这一件事：${guide.first}`, `动作：${guide.pose}`, `表情：${guide.expression}`, `镜头：${guide.camera}`, `场景：${guide.scene}`, "", "三镜分镜：", ...guide.shots.map((shot, index) => `${index + 1}. ${shot}`), "", `发布说明：${guide.disclosure}`].join("\n");
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -324,22 +463,38 @@
     URL.revokeObjectURL(url);
   }
 
+  async function checkCapability() {
+    try {
+      const response = await fetch("./api/health", { cache: "no-store" });
+      const health = await response.json();
+      if (!response.ok || !health.configured) throw new Error("not configured");
+      elements.analysisCapability.textContent = `视觉分析已连接 · ${health.analysis_model}`;
+      elements.analysisCapability.dataset.state = "ready";
+    } catch (_) {
+      elements.analysisCapability.textContent = "静态展示 / 本机启动后可真分析";
+      elements.analysisCapability.dataset.state = "offline";
+    }
+  }
+
   renderTemplates();
-  renderGuide();
-  elements.customTarget.addEventListener("input", renderGuide);
+  setRouteStatus("先上传素材。系统会先分析，再动态推荐 3 个近期有热度的人物。", "idle");
+  checkCapability();
+  elements.customTarget.addEventListener("input", () => { if (state.templateId || state.activeRecommendation) renderGuide(); });
   elements.format.addEventListener("change", renderGuide);
   elements.intensity.addEventListener("input", renderGuide);
-  elements.file.addEventListener("change", () => setMedia(elements.file.files[0]));
+  elements.file.addEventListener("change", () => setMedia(elements.file.files[0]).catch((error) => { elements.fileError.textContent = error.message; }));
   elements.restore.addEventListener("click", restoreDemo);
+  elements.analyzeMedia.addEventListener("click", analyzeCurrentMedia);
   elements.guideToggle.addEventListener("change", () => { elements.guideLayer.hidden = !elements.guideToggle.checked; });
   elements.copy.addEventListener("click", copyPlan);
   elements.download.addEventListener("click", downloadCard);
   elements.generateVideo.addEventListener("click", generateVideo);
-  elements.reopenRecommendations.addEventListener("click", () => openRecommendations("从已核验的抖音热梗中重新选择；网页不会用你的长相判断“像谁”。"));
+  elements.reopenRecommendations.addEventListener("click", analyzeCurrentMedia);
   elements.closeRecommendations.addEventListener("click", () => elements.recommendDialog.close());
   elements.chooseMyself.addEventListener("click", () => {
     elements.recommendDialog.close();
-    elements.routeStatus.textContent = "请从下方模板选择，或输入自定义人物 / 热梗。";
+    setRouteStatus("你选择手动指定人物；请展开下方“我已经知道想拍谁”。", "idle");
+    document.getElementById("manual-route").open = true;
     elements.customTarget.focus();
   });
   ["dragenter", "dragover"].forEach((eventName) => elements.stage.addEventListener(eventName, (event) => {
@@ -350,7 +505,6 @@
     event.preventDefault();
     elements.stage.classList.remove("is-dragging");
   }));
-  elements.stage.addEventListener("drop", (event) => setMedia(event.dataTransfer.files[0]));
-  window.setTimeout(() => openRecommendations("先展示 3 条已核验的抖音热梗路线；网页不做人脸识别，确认后可继续调整。"), 260);
+  elements.stage.addEventListener("drop", (event) => setMedia(event.dataTransfer.files[0]).catch((error) => { elements.fileError.textContent = error.message; }));
   window.addEventListener("beforeunload", () => { if (state.objectUrl) URL.revokeObjectURL(state.objectUrl); });
 })();

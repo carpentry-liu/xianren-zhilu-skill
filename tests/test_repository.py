@@ -63,6 +63,15 @@ class RepositoryIntegrityTests(unittest.TestCase):
         self.assertIn('id="video-preview"', text)
         self.assertIn('id="generate-video"', text)
 
+    def test_runtime_recommendations_require_analysis_api(self):
+        html = (ROOT / "index.html").read_text(encoding="utf-8")
+        app = (ROOT / "app.js").read_text(encoding="utf-8")
+        self.assertIn('id="analyze-media"', html)
+        self.assertIn('id="analysis-observations"', html)
+        self.assertNotIn('src="./data/trends.js"', html)
+        self.assertIn('fetch("./api/recommendations"', app)
+        self.assertIn("不会用固定名单冒充分析结果", app)
+
 
 if __name__ == "__main__":
     unittest.main()

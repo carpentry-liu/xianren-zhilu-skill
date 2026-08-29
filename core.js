@@ -69,64 +69,8 @@
       camera: "眼平半身，桌沿只占画面底部少量空间；背景保持轴线对称。",
       sceneText: "纯色背景、桌面、无品牌话筒或资料夹；均匀主光加很轻的轮廓光。",
       line: "先停顿，再把一句话说完整。"
-    },
-    {
-      id: "ding-dance",
-      person: "丁禹兮",
-      scene: "正太扭腰挑战",
-      tag: "抖音舞蹈梗",
-      meme: "#正太扭腰挑战",
-      fit: "适合全身能入镜、左右有活动空间，想拍简单但节奏明显的跟拍。",
-      difficulty: "需要节奏",
-      color: "#b94b75",
-      verifiedOn: "2026-08-29",
-      trendSource: "https://www.douyin.com/video/7640085352987893242",
-      first: "先把肩膀固定住，只练左右提胯；动作小一点，节拍会更清楚。",
-      pose: "双脚比肩略窄，脚跟随提胯轻轻抬起；胯部左右交替，肩膀尽量不跟着晃，双手只做简单对称摆动。",
-      expression: "嘴角保持一点害羞感，眼睛偶尔离开镜头；不要每一拍都做表情。",
-      camera: "眼平全身固定机位，脚和头都留出边缘；不要用广角贴得太近。",
-      sceneText: "纯色墙或宿舍空地、轻便日常服；使用平台允许的原声，不在仓库打包音频。",
-      line: "肩别抢戏，让提胯跟着节拍走。"
-    },
-    {
-      id: "wang-cat",
-      person: "王鹤棣",
-      scene: "猫咪表情包四连拍",
-      tag: "抖音表情梗",
-      meme: "#猫咪表情包四连拍",
-      fit: "适合脸部清楚的近景照片，不需要大场地，也不用复杂道具。",
-      difficulty: "最容易复刻",
-      color: "#d8892c",
-      verifiedOn: "2026-08-29",
-      trendSource: "https://www.douyin.com/user/MS4wLjABAAAABXKH7liti-leErCze90kmSasAohDa7hecZc2_hqHUVmLlbJov3fjQ0uuxXhfXXY8",
-      first: "先固定同一个机位，连续做四个差异足够大的猫咪表情，不要移动相机。",
-      pose: "肩膀朝正面，双手分别放在脸颊、头顶或下巴附近；四张都保持相同裁切，只改变手势和头部小角度。",
-      expression: "依次做警觉、无辜、嫌弃、满足；每个表情先用眼睛变化，再加嘴角。",
-      camera: "正面胸像或大头近景，机位与眼睛同高；锁定曝光和焦距，方便四格拼接。",
-      sceneText: "干净背景、柔和正面光，可用猫耳发箍但不必堆道具；重点是四张节奏一致。",
-      line: "机位不动，四个表情才像一套表情包。"
-    },
-    {
-      id: "parker-card",
-      person: "皮尔卡松",
-      scene: "我要验牌转场",
-      tag: "港片文艺复兴",
-      meme: "#我要验牌转场",
-      fit: "适合西装、桌面或走廊场景，用一个验牌手势就能形成反差。",
-      difficulty: "需要表演感",
-      color: "#755596",
-      verifiedOn: "2026-08-29",
-      trendSource: "https://www.douyin.com/shipin/7574246173041559590",
-      first: "先练“手掌向上等验牌”的停顿，再接一个向前踏步的转场。",
-      pose: "一手掌心向上停在胸前，另一手轻整理衣领；确认镜头抓到停顿后，向前踏一步完成服装或场景转场。",
-      expression: "眉毛轻抬，先看手中的牌位，再抬眼看镜头；喜剧感来自认真，不要一直大笑。",
-      camera: "前半段眼平半身，踏步时轻微拉远；转场前后保持人物中心位置一致。",
-      sceneText: "深色西装或外套、桌面、普通纸牌道具；不用复刻侮辱性台词，保留验牌和鞋尖转场即可。",
-      line: "越认真地做荒诞动作，反差越成立。"
     }
   ];
-
-  const recommendationOrder = ["ding-dance", "wang-cat", "parker-card"];
 
   const formatShots = {
     photo: ["全身试站：先确认脚、肩、手的位置", "标志瞬间：动作到位后连拍三张", "半身补镜：只保留表情和核心手势"],
@@ -148,29 +92,44 @@
     return templates.find((item) => item.id === id) || templates[0];
   }
 
-  function getRecommendations(snapshot) {
-    const snapshotItems = snapshot && Array.isArray(snapshot.items) && snapshot.items.length >= 3
-      ? snapshot.items.slice(0, 3)
-      : recommendationOrder.map((templateId) => ({ template_id: templateId }));
-    return snapshotItems.map((trend, index) => {
-      const item = getTemplate(trend.template_id);
-      return {
+  function normalizeRecommendation(value, index) {
+    const item = value || {};
+    const colors = ["#e14d2a", "#27695c", "#315f91"];
+    return {
       rank: index + 1,
-      id: item.id,
-      person: trend.person || item.person,
-      scene: trend.scene || item.scene,
-      meme: trend.meme || item.meme,
-      fit: trend.fit || item.fit,
-      difficulty: trend.difficulty || item.difficulty,
-      verifiedOn: trend.verified_on || item.verifiedOn,
-      trendSource: trend.source_url || item.trendSource
-      };
-    });
+      id: clean(item.id, 48) || `dynamic-${index + 1}`,
+      person: clean(item.person, 48),
+      scene: clean(item.scene, 80),
+      tag: clean(item.heat_label, 40) || "实时热梗候选",
+      meme: clean(item.meme, 80),
+      fit: clean(item.match_reason, 220),
+      trendReason: clean(item.trend_reason, 220),
+      difficulty: clean(item.difficulty, 40) || "待评估",
+      heatLabel: clean(item.heat_label, 40) || "实时检索",
+      sourceTitle: clean(item.source_title, 140) || "本次搜索来源",
+      sourceDate: clean(item.source_date, 32) || "未核验",
+      verifiedOn: clean(item.verified_at, 48),
+      trendSource: /^https:\/\//.test(String(item.source_url || "")) ? String(item.source_url) : "",
+      first: clean(item.first, 220),
+      pose: clean(item.pose, 500),
+      expression: clean(item.expression, 320),
+      camera: clean(item.camera, 320),
+      sceneText: clean(item.scene_text, 320),
+      line: clean(item.line, 160),
+      color: colors[index % colors.length]
+    };
+  }
+
+  function getRecommendations(analysisResult) {
+    if (!analysisResult || !Array.isArray(analysisResult.recommendations)) return [];
+    return analysisResult.recommendations.slice(0, 3).map(normalizeRecommendation).filter((item) => item.person && item.scene);
   }
 
   function buildGuide(input) {
     const source = input || {};
-    const template = getTemplate(source.templateId);
+    const template = source.template
+      ? (source.template.sceneText ? source.template : normalizeRecommendation(source.template, 0))
+      : getTemplate(source.templateId);
     const customTarget = clean(source.customTarget, 48);
     const format = Object.prototype.hasOwnProperty.call(formatShots, source.format) ? source.format : "photo";
     const intensity = normalizeIntensity(source.intensity);
@@ -227,5 +186,5 @@
     ].join("\n");
   }
 
-  return { templates, buildGuide, buildVideoPrompt, clean, normalizeIntensity, getTemplate, getRecommendations, validateMediaFile };
+  return { templates, buildGuide, buildVideoPrompt, clean, normalizeIntensity, getTemplate, getRecommendations, normalizeRecommendation, validateMediaFile };
 });
