@@ -8,6 +8,7 @@
     analysisResult: null,
     objectUrl: null,
     mediaFile: null,
+    mediaFiles: [],
     mediaKind: "image",
     analyzing: false
   };
@@ -193,7 +194,8 @@
   }
 
   function renderAnalysisLoading(kind) {
-    elements.recommendBasis.textContent = `${kind === "video" ? "抽取 3 个代表帧" : "读取照片"}，再结合近期热度动态排序；不会套用固定人物名单。`;
+    const sourceText = kind === "mixed" ? "综合读取整组照片与视频" : kind === "video" ? "抽取视频代表帧" : "读取照片";
+    elements.recommendBasis.textContent = `${sourceText}，重点比较面部神态、造型和表达节奏，再结合近期热度动态排序。`;
     elements.trendFreshness.textContent = "本次结果尚未生成";
     elements.analysisObservations.hidden = true;
     elements.analysisObservations.replaceChildren();
@@ -249,20 +251,28 @@
     });
   }
 
-  async function setMedia(file) {
+  async function setMedia(inputFiles) {
     elements.fileError.textContent = "";
-    if (!file) return;
-    const validation = core.validateMediaFile(file);
-    if (!validation.ok) { elements.fileError.textContent = validation.error; return; }
+    const files = Array.from(inputFiles || []).filter(Boolean);
+    if (!files.length) return;
+    if (files.length > 4) { elements.fileError.textContent = "一次最多选择 4 份同一人物素材。"; return; }
+    const mediaFiles = [];
+    for (const file of files) {
+      const validation = core.validateMediaFile(file);
+      if (!validation.ok) { elements.fileError.textContent = `${file.name}：${validation.error}`; return; }
+      mediaFiles.push({ file, kind: validation.kind });
+    }
+    const first = mediaFiles[0];
     if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
-    state.objectUrl = URL.createObjectURL(file);
-    state.mediaFile = file;
-    state.mediaKind = validation.kind;
+    state.objectUrl = URL.createObjectURL(first.file);
+    state.mediaFile = first.file;
+    state.mediaFiles = mediaFiles;
+    state.mediaKind = first.kind;
     state.analysisResult = null;
     state.activeRecommendation = null;
     state.templateId = null;
     elements.planPanel.hidden = true;
-    if (validation.kind === "video") {
+    if (first.kind === "video") {
       elements.preview.hidden = true;
       elements.videoPreview.hidden = false;
       elements.videoPreview.src = state.objectUrl;
@@ -275,11 +285,12 @@
       elements.videoPreview.hidden = true;
       elements.preview.hidden = false;
       elements.preview.src = state.objectUrl;
-      elements.preview.alt = `本地预览：${file.name}`;
+      elements.preview.alt = `本地预览：${first.file.name}`;
       if (!elements.preview.complete) await waitFor(elements.preview, "load", 8000);
     }
-    elements.photoName.textContent = file.name;
-    setRouteStatus("素材已读取，正在分析画面并搜索近期热梗…", "working");
+    if (mediaFiles.some((item) => item.kind === "video")) elements.format.value = "video";
+    elements.photoName.textContent = mediaFiles.length === 1 ? first.file.name : `${mediaFiles.length} 份同一人物素材`;
+    setRouteStatus(`${mediaFiles.length} 份素材已读取，正在综合分析神态并搜索近期热梗…`, "working");
     await analyzeCurrentMedia();
   }
 
@@ -287,6 +298,7 @@
     if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
     state.objectUrl = null;
     state.mediaFile = null;
+    state.mediaFiles = [];
     state.mediaKind = "image";
     state.analysisResult = null;
     state.activeRecommendation = null;
@@ -304,9 +316,9 @@
     setRouteStatus("这是原创演示素材。点击“分析当前素材”后才会生成动态候选。", "idle");
   }
 
-  function canvasFrame(media, maxSide) {
-    const width = state.mediaKind === "video" ? media.videoWidth : media.naturalWidth;
-    const height = state.mediaKind === "video" ? media.videoHeight : media.naturalHeight;
+  function canvasFrame(media, kind, maxSide) {
+    const width = kind === "video" ? media.videoWidth : media.naturalWidth;
+    const height = kind === "video" ? media.videoHeight : media.naturalHeight;
     if (!width || !height) throw new Error("暂时无法读取素材画面。");
     const scale = Math.min(1, (maxSide || 1024) / Math.max(width, height));
     const canvas = document.createElement("canvas");
@@ -320,33 +332,76 @@
     const media = state.mediaKind === "video" ? elements.videoPreview : elements.preview;
     if (state.mediaKind === "video" && media.readyState < 2) throw new Error("视频还在加载，请稍后再试。");
     if (state.mediaKind === "image" && !media.complete) throw new Error("照片还在加载，请稍后再试。");
-    return canvasFrame(media, 1024);
+    return canvasFrame(media, state.mediaKind, 1024);
   }
 
-  async function seekVideo(time) {
-    const video = elements.videoPreview;
+  async function seekMedia(video, time) {
     if (Math.abs(video.currentTime - time) < 0.04) return;
     const complete = waitFor(video, "seeked", 8000);
     video.currentTime = time;
     await complete;
   }
 
-  async function analysisFrames() {
-    if (state.mediaKind !== "video") return [await currentReferenceDataUrl()];
-    const video = elements.videoPreview;
-    if (!Number.isFinite(video.duration) || video.duration <= 0) throw new Error("无法读取视频时长。");
-    const originalTime = video.currentTime;
-    const wasPaused = video.paused;
-    video.pause();
-    const times = [0.12, 0.5, 0.86].map((ratio) => Math.min(video.duration - 0.05, Math.max(0, video.duration * ratio)));
-    const frames = [];
-    for (let index = 0; index < times.length; index += 1) {
-      setAnalysisState(`01 / 正在抽取视频代表帧 ${index + 1} / ${times.length}…`, 10 + index * 12, false);
-      await seekVideo(times[index]);
-      frames.push(canvasFrame(video, 896));
+  async function seekVideo(time) {
+    return seekMedia(elements.videoPreview, time);
+  }
+
+  function frameRatios(count) {
+    if (count <= 1) return [0.5];
+    if (count === 2) return [0.18, 0.78];
+    return [0.12, 0.5, 0.86];
+  }
+
+  async function framesForFile(item, count, progressIndex, progressTotal) {
+    const url = URL.createObjectURL(item.file);
+    try {
+      if (item.kind === "image") {
+        const image = new Image();
+        image.src = url;
+        if (!image.complete) await waitFor(image, "load", 10000);
+        setAnalysisState(`01 / 正在读取素材 ${progressIndex} / ${progressTotal}…`, 8 + Math.round(progressIndex / progressTotal * 34), false);
+        return [canvasFrame(image, "image", 896)];
+      }
+      const video = document.createElement("video");
+      video.preload = "metadata";
+      video.muted = true;
+      video.playsInline = true;
+      video.src = url;
+      video.load();
+      if (video.readyState < 1) await waitFor(video, "loadedmetadata", 12000);
+      if (!Number.isFinite(video.duration) || video.duration <= 0) throw new Error(`${item.file.name}：无法读取视频时长。`);
+      const frames = [];
+      for (const ratio of frameRatios(count)) {
+        const latest = Math.max(0, video.duration - 0.05);
+        await seekMedia(video, Math.min(latest, Math.max(0, video.duration * ratio)));
+        frames.push(canvasFrame(video, "video", 896));
+      }
+      setAnalysisState(`01 / 正在抽取素材 ${progressIndex} / ${progressTotal} 的代表帧…`, 8 + Math.round(progressIndex / progressTotal * 34), false);
+      return frames;
+    } finally {
+      URL.revokeObjectURL(url);
     }
-    await seekVideo(Math.min(originalTime, Math.max(0, video.duration - 0.05))).catch(() => {});
-    if (!wasPaused) video.play().catch(() => {});
+  }
+
+  async function analysisFrames() {
+    if (!state.mediaFiles.length) return [await currentReferenceDataUrl()];
+    const counts = state.mediaFiles.map(() => 1);
+    let remaining = Math.max(0, 8 - state.mediaFiles.length);
+    while (remaining > 0) {
+      let added = false;
+      for (let index = 0; index < state.mediaFiles.length && remaining > 0; index += 1) {
+        if (state.mediaFiles[index].kind === "video" && counts[index] < 3) {
+          counts[index] += 1;
+          remaining -= 1;
+          added = true;
+        }
+      }
+      if (!added) break;
+    }
+    const frames = [];
+    for (let index = 0; index < state.mediaFiles.length; index += 1) {
+      frames.push(...await framesForFile(state.mediaFiles[index], counts[index], index + 1, state.mediaFiles.length));
+    }
     return frames;
   }
 
@@ -355,14 +410,15 @@
     state.analyzing = true;
     elements.analyzeMedia.disabled = true;
     openAnalysisDialog();
-    renderAnalysisLoading(state.mediaKind);
+    const analysisKind = state.mediaFiles.length > 1 ? "mixed" : state.mediaKind;
+    renderAnalysisLoading(analysisKind);
     try {
       const frames = await analysisFrames();
       setAnalysisState("02 / 已读画面，正在检索近期人物热梗…", 52, false);
       const response = await fetch("./api/recommendations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ media_kind: state.mediaKind, frames })
+        body: JSON.stringify({ media_kind: analysisKind, frames })
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -482,7 +538,7 @@
   elements.customTarget.addEventListener("input", () => { if (state.templateId || state.activeRecommendation) renderGuide(); });
   elements.format.addEventListener("change", renderGuide);
   elements.intensity.addEventListener("input", renderGuide);
-  elements.file.addEventListener("change", () => setMedia(elements.file.files[0]).catch((error) => { elements.fileError.textContent = error.message; }));
+  elements.file.addEventListener("change", () => setMedia(elements.file.files).catch((error) => { elements.fileError.textContent = error.message; }));
   elements.restore.addEventListener("click", restoreDemo);
   elements.analyzeMedia.addEventListener("click", analyzeCurrentMedia);
   elements.guideToggle.addEventListener("change", () => { elements.guideLayer.hidden = !elements.guideToggle.checked; });
@@ -505,6 +561,6 @@
     event.preventDefault();
     elements.stage.classList.remove("is-dragging");
   }));
-  elements.stage.addEventListener("drop", (event) => setMedia(event.dataTransfer.files[0]).catch((error) => { elements.fileError.textContent = error.message; }));
+  elements.stage.addEventListener("drop", (event) => setMedia(event.dataTransfer.files).catch((error) => { elements.fileError.textContent = error.message; }));
   window.addEventListener("beforeunload", () => { if (state.objectUrl) URL.revokeObjectURL(state.objectUrl); });
 })();

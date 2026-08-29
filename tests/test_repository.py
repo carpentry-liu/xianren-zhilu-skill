@@ -24,6 +24,7 @@ class RepositoryIntegrityTests(unittest.TestCase):
             "data/trends.js",
             "scripts/sync_trends.py",
             "references/shot-language.md",
+            "references/storyboard-delivery.md",
             "references/safety-and-likeness.md",
         ):
             self.assertTrue((ROOT / relative).is_file(), relative)
@@ -60,6 +61,7 @@ class RepositoryIntegrityTests(unittest.TestCase):
     def test_upload_accepts_photo_and_video(self):
         text = (ROOT / "index.html").read_text(encoding="utf-8")
         self.assertIn('accept="image/*,video/mp4,video/webm,video/quicktime"', text)
+        self.assertIn('type="file" multiple', text)
         self.assertIn('id="video-preview"', text)
         self.assertIn('id="generate-video"', text)
 
@@ -71,6 +73,7 @@ class RepositoryIntegrityTests(unittest.TestCase):
         self.assertNotIn('src="./data/trends.js"', html)
         self.assertIn('fetch("./api/recommendations"', app)
         self.assertIn("不会用固定名单冒充分析结果", app)
+        self.assertIn('media_kind: analysisKind', app)
 
 
 if __name__ == "__main__":

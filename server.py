@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 JOB_ID = re.compile(r"^[A-Za-z0-9_-]{1,160}$")
 IMAGE_DATA_URL = re.compile(r"^data:(image/(?:jpeg|png|webp));base64,(.+)$", re.DOTALL)
-MAX_ANALYSIS_FRAMES = 4
+MAX_ANALYSIS_FRAMES = 8
 
 
 RECOMMENDATION_SCHEMA = {
@@ -113,11 +113,16 @@ def decode_frames(values: object) -> list[str]:
 
 def build_analysis_payload(frames: list[str], media_kind: str, model: str, now: datetime | None = None) -> dict:
     verified_at = (now or datetime.now(timezone.utc)).astimezone().isoformat(timespec="minutes")
+    media_description = {
+        "image": "一张照片",
+        "video": "一个视频的按时间排序代表帧",
+        "mixed": "同一人物的一组照片与视频代表帧",
+    }.get(media_kind, "一组视觉素材")
     prompt = f"""你是短视频策划与实时热点研究员。今天的核验时间是 {verified_at}。
 
-先逐帧分析用户上传的{('视频代表帧，图片按时间顺序排列' if media_kind == 'video' else '照片')}，只描述真实可见的构图、姿态、动作、服装类别、道具、环境、表情和运动节奏。不要识别或猜测上传者是谁，不要按长相、脸型、性别、年龄、族裔或其他敏感特征判断“像谁”。
+先综合分析用户上传的{media_description}。跨画面寻找反复出现的证据，不要让单个模糊帧压过清晰的正脸、侧脸或全身画面。只描述真实可见的面部表情与张力、视线、嘴部状态、头部角度、发型/眼镜/胡须等造型、构图、姿态、动作、服装类别、道具、环境和运动节奏。不要识别或猜测上传者是谁，也不要做生物特征比对；人物候选必须表述为“适合演绎某人的某种状态”，不能断言上传者就是或长得像某人。
 
-完成画面分析后，必须使用网页搜索查找中国大陆近期仍有传播或跟拍价值的人物热梗/名场面。优先最近 30 天的抖音公开页，也可用微博、哔哩哔哩、小红书公开页或可靠资讯交叉验证。不要从预设人物名单里抽签；只有素材条件和实时证据都成立时才推荐。按以下权重排序：画面与动作适配 55%，近期热度证据 30%，普通人可复刻与安全性 15%。
+完成画面分析后，必须使用网页搜索查找中国大陆近期仍有传播或跟拍价值的人物热梗/名场面。优先最近 30 天的抖音公开页，也可用微博、哔哩哔哩、小红书公开页或可靠资讯交叉验证。不要从预设人物名单里抽签；只有素材条件和实时证据都成立时才推荐。按以下权重排序：面部神态与可见造型 45%，表达节奏/姿态/场景 15%，近期热度证据 25%，普通人可复刻与安全性 15%。
 
 返回恰好 3 个不同人物或热梗角色。每个候选必须说明：为什么适合这份素材、为什么现在值得跟、难度、第一步动作、动作/表情/镜头/场景方案，以及本次搜索实际使用的来源标题、完整 HTTPS URL、来源日期和核验时间。source_url 必须来自本次检索，不可编造。若日期无法确认，source_date 返回“未核验”。避免危险挑战、换脸、克隆声音、虚假代言与冒充；方案只借鉴公开场面的动作和镜头语言，并保留上传者本人身份。"""
     content = [{"type": "input_text", "text": prompt}]
@@ -310,8 +315,8 @@ class XianrenHandler(SimpleHTTPRequestHandler):
                 raise ValueError("analysis request must be between 2 bytes and 18 MB")
             payload = json.loads(self.rfile.read(length))
             media_kind = str(payload.get("media_kind", "image"))
-            if media_kind not in {"image", "video"}:
-                raise ValueError("media_kind must be image or video")
+            if media_kind not in {"image", "video", "mixed"}:
+                raise ValueError("media_kind must be image, video, or mixed")
             frames = decode_frames(payload.get("frames"))
             request_payload = build_analysis_payload(
                 frames,

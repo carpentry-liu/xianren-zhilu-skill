@@ -50,7 +50,16 @@ class VideoServerTests(unittest.TestCase):
         self.assertEqual(schema["properties"]["recommendations"]["maxItems"], 3)
         prompt = payload["input"][0]["content"][0]["text"]
         self.assertIn("不要从预设人物名单里抽签", prompt)
-        self.assertIn("画面与动作适配 55%", prompt)
+        self.assertIn("面部神态与可见造型 45%", prompt)
+        self.assertIn("不要做生物特征比对", prompt)
+
+    def test_mixed_material_group_uses_up_to_eight_frames(self):
+        frame = "data:image/jpeg;base64," + base64.b64encode(b"frame").decode()
+        frames = server.decode_frames([frame] * 8)
+        payload = server.build_analysis_payload(frames, "mixed", "vision-test-model")
+        image_parts = [part for part in payload["input"][0]["content"] if part["type"] == "input_image"]
+        self.assertEqual(len(image_parts), 8)
+        self.assertIn("同一人物的一组照片与视频代表帧", payload["input"][0]["content"][0]["text"])
 
     def test_analysis_requires_three_distinct_candidates_and_consulted_sources(self):
         def candidate(person, url):
