@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="仙人指路.skill：上传一张照片，获得人物热梗模仿的动作、表情、机位与分镜指导。">
+    <meta name="theme-color" content="#1d1b17">
+    <title>仙人指路.skill｜上传照片，学会一个名场面</title>
+    <link rel="icon" href="./assets/icon-small.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <a class="skip-link" href="#studio">跳到模仿工作台</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="#top" aria-label="仙人指路首页">
+          <img src="./assets/icon-small.svg" width="42" height="42" alt="">
+          <span><strong>仙人指路<em>.skill</em></strong><small>POSE ROUTE / 01</small></span>
+        </a>
+        <nav aria-label="主要导航">
+          <a href="#studio">开始指路</a>
+          <a href="#how-it-works">怎么工作</a>
+          <a href="#skill-mode">Skill 模式</a>
+        </nav>
+        <p class="local-badge"><span aria-hidden="true">●</span> 照片仅在本地预览</p>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero container" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="kicker"><span>新手友好</span> 拍照 / 短视频 / AI 修图提示</p>
+          <h1 id="hero-title">上传一张照片，<br><em>学会一个名场面。</em></h1>
+          <p class="hero-lead">不用先会摆姿势。选一个想模仿的人物或热梗，马上得到动作、表情、机位、道具和三镜分镜。</p>
+          <div class="hero-actions">
+            <a class="primary-button" href="#studio">让仙人指个路 <span aria-hidden="true">↗</span></a>
+            <span>自带原创演示照片，可直接体验</span>
+          </div>
+        </div>
+        <aside class="hero-board" aria-label="产品原则">
+          <span class="board-tape" aria-hidden="true"></span>
+          <p class="board-number">01</p>
+          <h2>模仿场面<br>不冒充本人</h2>
+          <ul>
+            <li>保留你的脸与身份</li>
+            <li>拆解动作和镜头语言</li>
+            <li>发布时说明致敬 / 二创</li>
+          </ul>
+          <p class="board-mark">指 · 路</p>
+        </aside>
+      </section>
+
+      <section class="studio-wrap" id="studio">
+        <div class="container">
+          <div class="section-intro">
+            <div><p>现场工作台</p><h2>三步，找到你的模仿路线</h2></div>
+            <ol aria-label="操作步骤">
+              <li><span>1</span>放照片</li>
+              <li><span>2</span>选场面</li>
+              <li><span>3</span>照着拍</li>
+            </ol>
+          </div>
+
+          <div class="studio-grid">
+            <section class="photo-panel panel" aria-labelledby="photo-title">
+              <div class="panel-heading">
+                <div><span class="step-mark">STEP 01</span><h3 id="photo-title">先看你现在怎么站</h3></div>
+                <button id="restore-demo" type="button" class="text-button">恢复演示图</button>
+              </div>
+              <div class="photo-stage" id="photo-stage" data-guide="kobe">
+                <img id="photo-preview" src="./assets/demo-upload.png" alt="原创演示照片：手持篮球站在室内球馆的虚构人物">
+                <svg id="guide-layer" class="guide-layer" viewBox="0 0 400 620" preserveAspectRatio="none" aria-hidden="true">
+                  <ellipse class="guide-head" cx="204" cy="185" rx="60" ry="75"/>
+                  <path class="guide-shoulder" d="M112 280 L286 247"/>
+                  <path class="guide-force" d="M286 248 L168 465"/>
+                  <circle class="guide-prop" cx="194" cy="400" r="70"/>
+                  <path class="guide-arrow" d="M320 205 C290 200 270 207 246 224 M257 210 L244 224 L262 232"/>
+                </svg>
+                <div class="stage-topline">
+                  <span id="photo-name">原创演示照片</span>
+                  <label class="toggle"><input id="guide-toggle" type="checkbox" checked><span>构图线</span></label>
+                </div>
+                <label class="upload-button" for="photo-file">
+                  <input id="photo-file" type="file" accept="image/*">
+                  <span aria-hidden="true">＋</span> 换成我的照片
+                </label>
+              </div>
+              <p class="privacy-note"><span aria-hidden="true">⌁</span> 图片不会上传；网页只做本地预览与构图辅助。Skill 模式可进一步读取可见姿态。</p>
+              <p id="file-error" class="file-error" role="alert"></p>
+            </section>
+
+            <section class="control-panel panel" aria-labelledby="target-title">
+              <div class="panel-heading">
+                <div><span class="step-mark">STEP 02</span><h3 id="target-title">你想学谁的哪一刻</h3></div>
+                <button id="reopen-recommendations" type="button" class="text-button">重看 3 条推荐</button>
+              </div>
+              <p id="route-status" class="route-status"><span aria-hidden="true">✓</span> 演示路线：科比式赛场回眸</p>
+              <div id="template-list" class="template-list" aria-label="人物场面模板"></div>
+              <label class="field">
+                <span>或者自定义人物 / 热梗</span>
+                <input id="custom-target" type="text" maxlength="48" placeholder="例如：某场发布会上的经典摊手">
+              </label>
+              <div class="field-row">
+                <label class="field">
+                  <span>我要做</span>
+                  <select id="format">
+                    <option value="photo">一张照片</option>
+                    <option value="video">短视频分镜</option>
+                    <option value="edit">AI 修图提示</option>
+                  </select>
+                </label>
+                <label class="field range-field">
+                  <span>模仿浓度 <strong id="intensity-label">明显致敬</strong></span>
+                  <input id="intensity" type="range" min="1" max="3" value="2" step="1">
+                  <span class="range-labels"><i>借一点</i><i>明显</i><i>戏剧化</i></span>
+                </label>
+              </div>
+              <div class="quick-cue">
+                <span>先做这一件事</span>
+                <p id="first-cue">—</p>
+              </div>
+            </section>
+
+            <section class="plan-panel panel" aria-labelledby="plan-target">
+              <div class="plan-header">
+                <div><span class="step-mark step-mark--dark">STEP 03 / 你的路线</span><h3 id="plan-target">—</h3></div>
+                <span id="plan-tag" class="plan-tag">—</span>
+              </div>
+              <blockquote id="plan-line">—</blockquote>
+              <div class="cue-grid">
+                <article><span>01 / 动作</span><p id="plan-pose">—</p></article>
+                <article><span>02 / 表情</span><p id="plan-expression">—</p></article>
+                <article><span>03 / 镜头</span><p id="plan-camera">—</p></article>
+                <article><span>04 / 场景</span><p id="plan-scene">—</p></article>
+              </div>
+              <div class="shot-section">
+                <div><span>三镜分镜</span><small>按顺序拍，不容易僵</small></div>
+                <ol id="shot-list"></ol>
+              </div>
+              <details class="prompt-box">
+                <summary>展开 AI 修图提示词</summary>
+                <textarea id="prompt-output" rows="8" readonly aria-label="AI 修图提示词"></textarea>
+              </details>
+              <div class="disclosure-box"><strong>建议发布说明</strong><p id="disclosure-output">—</p></div>
+              <div class="plan-actions">
+                <button id="copy-plan" type="button" class="primary-button">复制整套指令</button>
+                <button id="download-card" type="button" class="secondary-button">下载拍摄作战卡</button>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <section class="how container" id="how-it-works" aria-labelledby="how-title">
+        <div class="section-copy"><p>不靠玄学</p><h2 id="how-title">把“像不像”拆成<br>能执行的四件事</h2></div>
+        <div class="how-grid">
+          <article><span>脚</span><h3>重心决定气场</h3><p>先站稳，再谈手势。前后脚、身体朝向和肩线是画面最先被看见的力量。</p></article>
+          <article><span>脸</span><h3>表情要有停顿</h3><p>不要求长得像目标；只控制下巴、视线和一句话的重音停在哪里。</p></article>
+          <article><span>镜</span><h3>机位改变人物</h3><p>眼平、俯拍、仰拍各自表达不同关系。给摄影的人一句能照做的机位指令。</p></article>
+          <article><span>景</span><h3>道具只留一个</h3><p>一件有效道具比堆满相似元素更像名场面，也更容易在家或办公室复刻。</p></article>
+        </div>
+      </section>
+
+      <section class="skill-mode" id="skill-mode">
+        <div class="container skill-grid">
+          <div>
+            <p class="kicker kicker--light">为什么还要做成 Skill</p>
+            <h2>网页给模板，<br>Skill 真正看你的照片。</h2>
+          </div>
+          <div class="skill-copy">
+            <p>普通提示词容易只说“更有气场”。Skill 会先区分照片里真实可见的姿态，再挑影响最大的三个差距，给动作、机位和安全发布说明。</p>
+            <code>使用 $xianren-zhilu 模仿科比式赛场回眸。先看我的照片，只告诉我最该改的三个地方。</code>
+            <a href="https://github.com/carpentry-liu/xianren-zhilu-skill#安装-skill">安装项目级 Skill <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container footer-inner">
+        <div><strong>仙人指路.skill</strong><p>学场面，不冒充本人。</p></div>
+        <p>照片本地预览 · 零前端依赖 · MIT License</p>
+        <a href="https://github.com/carpentry-liu/xianren-zhilu-skill">GitHub</a>
+      </div>
+    </footer>
+
+    <dialog id="recommend-dialog" class="recommend-dialog" aria-labelledby="recommend-title" aria-describedby="recommend-basis">
+      <div class="recommend-shell">
+        <div class="recommend-header">
+          <div>
+            <span class="step-mark">仙人先指三条路</span>
+            <h2 id="recommend-title">你最可能跟拍的 3 个抖音人物</h2>
+            <p id="recommend-basis">先展示 3 条已核验的抖音热梗路线；确认后再展开完整方案。</p>
+          </div>
+          <button id="close-recommendations" type="button" class="dialog-close" aria-label="关闭推荐">×</button>
+        </div>
+        <div id="recommend-list" class="recommend-list"></div>
+        <div class="recommend-footer">
+          <p><span aria-hidden="true">◎</span> 只按姿态、服装、道具和场景推荐，不按长相判断“像谁”。<small id="trend-freshness"></small></p>
+          <div class="recommend-footer__actions">
+            <a class="live-trend-link" href="https://www.douyin.com/search/%E7%83%AD%E6%A2%97%20%E6%A8%A1%E4%BB%BF%20%E6%8C%91%E6%88%98" target="_blank" rel="noopener noreferrer">打开抖音实时搜索 ↗</a>
+            <button id="choose-myself" type="button" class="secondary-button">我想自己选</button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
+    <script src="./data/trends.js"></script>
+    <script src="./core.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>

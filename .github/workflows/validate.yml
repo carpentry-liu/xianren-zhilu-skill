@@ -1,0 +1,29 @@
+name: Validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check JavaScript syntax
+        run: node --check core.js && node --check app.js
+      - name: Run guide behavior tests
+        run: node tests/test_core.js
+      - name: Validate Douyin trend snapshot
+        run: python scripts/sync_trends.py --check
+      - name: Run repository integrity tests
+        run: python -m unittest discover -s tests -v

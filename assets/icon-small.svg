@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="title">
+  <title id="title">仙人指路 Skill 图标</title>
+  <rect width="96" height="96" rx="24" fill="#E14D2A"/>
+  <path d="M25 62c13-6 22-15 29-28M45 30l11 2-2 11" fill="none" stroke="#FFF7E9" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="25" cy="68" r="7" fill="#FFD166"/>
+</svg>

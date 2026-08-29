@@ -1,0 +1,7 @@
+interface:
+  display_name: "仙人指路.skill"
+  short_description: "上传照片，获得人物热梗模仿的动作、表情、机位与分镜指导"
+  icon_small: "../assets/icon-small.svg"
+  icon_large: "../assets/icon-large.svg"
+  brand_color: "#E14D2A"
+  default_prompt: "使用 $xianren-zhilu 根据我上传的照片，设计一套可执行的人物热梗模仿方案。"
