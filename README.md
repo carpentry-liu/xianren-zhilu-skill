@@ -61,7 +61,9 @@ python server.py
 
 确认拍法后，从素材组选择清晰正脸和侧脸/全身参考，设计“环境建立 → 标志神态/动作 → 反应收尾”三个连续镜头。有图片生成能力时实际生成 `01-opening.png`、`02-signature.png`、`03-reaction.png` 三张 9:16 独立图片和 `storyboard-overview.png` 总览图，并附镜号、时长、字幕、转场、音效入点。图片保留上传者本人身份，只迁移可表演的神态方向、造型类别、动作、场景和镜头，不复制公众人物面孔。分镜交付后还要等用户明确确认，不能直接写剪映草稿。
 
-详细交付规范见 [`references/storyboard-delivery.md`](references/storyboard-delivery.md)。没有可用图片工具时必须明确说明，只能交付逐镜提示词，不能把示意框称为已生成分镜。
+拍法不是固定三件套：会按素材从原场景轻复刻、无台词神态、一句话观点、情怀回忆、反差喜剧、动作节奏、照片动效、实拍 + AI 补镜等载体里挑出真正不同的 3 种，再保留“其他”入口。详细选择依据见 [`references/production-formats.md`](references/production-formats.md)；分镜交付规范见 [`references/storyboard-delivery.md`](references/storyboard-delivery.md)。没有可用图片工具时必须明确说明，只能交付逐镜提示词，不能把示意框称为已生成分镜。
+
+想完整复跑一次“原创示例素材 → 可见特征 → 动态 3 候选 → 人物确认 → 拍法确认 → 分镜 → 剪映预检”，请看 [`references/reproducible-walkthrough.md`](references/reproducible-walkthrough.md)。案例使用仓库内原创虚构人物素材，候选热点必须在运行当天重新搜索；文档中的结构占位不会冒充实时推荐。
 
 ## 安全交给剪映
 
@@ -73,6 +75,8 @@ python server.py
 2. 用户再次明确确认后，才用 `dry_run=false` 创建带时间戳的新草稿。默认不读加密旧草稿、不覆盖、不自动导出，也不自动发布。
 
 当前没有连接兼容 MCP 时，Skill 只会交付可导入的编辑清单，不会谎称已调用剪映。完整适配协议和编辑清单结构见 [`references/jianying-mcp.md`](references/jianying-mcp.md)。
+
+简要能力边界：三镜图片和编辑清单可以独立交付；剪映版本查询、新草稿和高级特效属于社区 MCP 的实验性能力；读取加密旧草稿、自动选受版权保护音乐、自动导出或发布不在默认能力内。每次都以当前连接工具的 schema 为准。
 
 ## 直接生成 AI 视频
 
@@ -101,6 +105,8 @@ $env:VIDEO_MODEL = "sora-2"
 
 - **真实运行**：本地网页服务或联网 Skill 每次在“未指定人物”时都重新分析素材并搜索公开页面，以面部神态与造型 45%、表达/姿态/场景 15%、当前热度 25%、可复刻性与安全 15% 排名；
 - **研究样本**：[`data/trends.json`](data/trends.json) 只用于结构测试、文档复盘和人工研究，不在网页运行时加载，更不能作为个性化兜底。
+
+新鲜度不是一句“实时”标签：核验时间必须在 72 小时内，排名来源还必须是最近 30 天可验证的传播、跟拍、教程、话题活动或可靠报道。多年前原视频即使今天重新打开核验，也不能自动变成新证据；必须另找近期复兴来源才能进入前三。超过 72 小时必须重搜，超过 7 天只能作为历史灵感。断网时保留素材观察或让用户指定目标，不生成伪造的热门前三。
 
 当前演示快照核验于 **2026-08-29**，线索包括：[丁禹兮相关正太扭腰视频](https://www.douyin.com/video/7671684420176555098)、[王鹤棣账号的猫咪表情包四连拍](https://www.douyin.com/user/MS4wLjABAAAABXKH7liti-leErCze90kmSasAohDa7hecZc2_hqHUVmLlbJov3fjQ0uuxXhfXXY8) 和 [“我要验牌 / 给我擦皮鞋”话题页](https://www.douyin.com/shipin/7574246173041559590)。来源只证明该梗在抖音有公开传播线索，不代表人物授权或官方合作。
 

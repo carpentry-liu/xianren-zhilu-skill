@@ -48,10 +48,14 @@ class VideoServerTests(unittest.TestCase):
         schema = payload["text"]["format"]["schema"]
         self.assertEqual(schema["properties"]["recommendations"]["minItems"], 3)
         self.assertEqual(schema["properties"]["recommendations"]["maxItems"], 3)
+        self.assertIn("risk_note", schema["properties"]["recommendations"]["items"]["required"])
         prompt = payload["input"][0]["content"][0]["text"]
         self.assertIn("不要从预设人物名单里抽签", prompt)
         self.assertIn("面部神态与可见造型 45%", prompt)
         self.assertIn("不要做生物特征比对", prompt)
+        self.assertIn("可预见的安全/误认/版权风险", prompt)
+        self.assertIn("最近 30 天的传播", prompt)
+        self.assertIn("无法核验来源日期的候选不能进入前三", prompt)
 
     def test_mixed_material_group_uses_up_to_eight_frames(self):
         frame = "data:image/jpeg;base64," + base64.b64encode(b"frame").decode()
@@ -63,7 +67,7 @@ class VideoServerTests(unittest.TestCase):
 
     def test_analysis_requires_three_distinct_candidates_and_consulted_sources(self):
         def candidate(person, url):
-            return {"person": person, "source_url": url}
+            return {"person": person, "source_url": url, "source_date": "2026-08-28", "verified_at": "2026-08-31T09:00:00+08:00"}
 
         result = {
             "analysis": {},
@@ -78,11 +82,40 @@ class VideoServerTests(unittest.TestCase):
             "https://example.com/b",
             "https://example.com/c",
         }
-        checked = server.validate_recommendation_result(result, allowed)
+        now = datetime(2026, 8, 31, 2, 0, tzinfo=timezone.utc)
+        checked = server.validate_recommendation_result(result, allowed, now=now)
         self.assertEqual([item["rank"] for item in checked["recommendations"]], [1, 2, 3])
+        self.assertTrue(all(item["freshness"] == "fresh" for item in checked["recommendations"]))
+        self.assertTrue(all(item["source_freshness"] == "recent" for item in checked["recommendations"]))
         result["recommendations"][2]["source_url"] = "https://unseen.example/x"
         with self.assertRaisesRegex(ValueError, "not present"):
-            server.validate_recommendation_result(result, allowed)
+            server.validate_recommendation_result(result, allowed, now=now)
+
+    def test_stale_or_undated_trends_cannot_be_ranked_as_current(self):
+        now = datetime(2026, 8, 31, 4, 0, tzinfo=timezone.utc)
+        self.assertEqual(server.classify_verification_time("2026-08-30T12:00:00+08:00", now)[0], "fresh")
+        self.assertEqual(server.classify_verification_time("2026-08-26T12:00:00+08:00", now)[0], "stale")
+        self.assertEqual(server.classify_verification_time("2026-08-20T12:00:00+08:00", now)[0], "expired")
+        with self.assertRaisesRegex(ValueError, "ISO 8601"):
+            server.classify_verification_time("未核验", now)
+
+    def test_old_source_cannot_be_freshened_by_a_new_verification_timestamp(self):
+        now = datetime(2026, 8, 31, 4, 0, tzinfo=timezone.utc)
+        result = {
+            "analysis": {},
+            "recommendations": [
+                {"person": person, "source_url": f"https://example.com/{index}", "source_date": "2015-01-01", "verified_at": "2026-08-31T11:00:00+08:00"}
+                for index, person in enumerate(("甲", "乙", "丙"), start=1)
+            ],
+        }
+        allowed = {f"https://example.com/{index}" for index in range(1, 4)}
+        with self.assertRaisesRegex(ValueError, "source is historical"):
+            server.validate_recommendation_result(result, allowed, now=now)
+
+    def test_unknown_source_date_cannot_enter_current_top_three(self):
+        now = datetime(2026, 8, 31, 4, 0, tzinfo=timezone.utc)
+        with self.assertRaisesRegex(ValueError, "source date"):
+            server.classify_source_date("未核验", now)
 
     def test_extracts_output_text_and_search_sources(self):
         response = {

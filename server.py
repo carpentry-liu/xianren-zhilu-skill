@@ -14,7 +14,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -61,6 +61,7 @@ RECOMMENDATION_SCHEMA = {
                     "trend_reason": {"type": "string"},
                     "heat_label": {"type": "string"},
                     "difficulty": {"type": "string"},
+                    "risk_note": {"type": "string"},
                     "first": {"type": "string"},
                     "pose": {"type": "string"},
                     "expression": {"type": "string"},
@@ -72,7 +73,7 @@ RECOMMENDATION_SCHEMA = {
                     "source_date": {"type": "string"},
                     "verified_at": {"type": "string"},
                 },
-                "required": ["person", "scene", "meme", "match_reason", "trend_reason", "heat_label", "difficulty", "first", "pose", "expression", "camera", "scene_text", "line", "source_title", "source_url", "source_date", "verified_at"],
+                "required": ["person", "scene", "meme", "match_reason", "trend_reason", "heat_label", "difficulty", "risk_note", "first", "pose", "expression", "camera", "scene_text", "line", "source_title", "source_url", "source_date", "verified_at"],
             },
         },
     },
@@ -124,7 +125,7 @@ def build_analysis_payload(frames: list[str], media_kind: str, model: str, now: 
 
 完成画面分析后，必须使用网页搜索查找中国大陆近期仍有传播或跟拍价值的人物热梗/名场面。优先最近 30 天的抖音公开页，也可用微博、哔哩哔哩、小红书公开页或可靠资讯交叉验证。不要从预设人物名单里抽签；只有素材条件和实时证据都成立时才推荐。按以下权重排序：面部神态与可见造型 45%，表达节奏/姿态/场景 15%，近期热度证据 25%，普通人可复刻与安全性 15%。
 
-返回恰好 3 个不同人物或热梗角色。每个候选必须说明：为什么适合这份素材、为什么现在值得跟、难度、第一步动作、动作/表情/镜头/场景方案，以及本次搜索实际使用的来源标题、完整 HTTPS URL、来源日期和核验时间。source_url 必须来自本次检索，不可编造。若日期无法确认，source_date 返回“未核验”。避免危险挑战、换脸、克隆声音、虚假代言与冒充；方案只借鉴公开场面的动作和镜头语言，并保留上传者本人身份。"""
+返回恰好 3 个不同人物或热梗角色。每个候选必须说明：为什么适合这份素材、为什么现在值得跟、拍摄难度、可预见的安全/误认/版权风险与降低风险的方法、第一步动作、动作/表情/镜头/场景方案，以及本次搜索实际使用的来源标题、完整 HTTPS URL、来源日期和核验时间。source_url/source_date 必须指向最近 30 天的传播、跟拍、教程、话题活动或可靠报道证据，并来自本次检索，不可编造；多年前的原始名场面只能作为背景，必须另找近期传播证据作为 source_url，无法核验来源日期的候选不能进入前三。避免危险挑战、换脸、克隆声音、虚假代言与冒充；方案只借鉴公开场面的动作和镜头语言，并保留上传者本人身份。"""
     content = [{"type": "input_text", "text": prompt}]
     content.extend({"type": "input_image", "image_url": frame, "detail": "high"} for frame in frames)
     return {
@@ -179,7 +180,46 @@ def canonical_source_url(value: str) -> str:
     return urllib.parse.urlunparse((parsed.scheme, parsed.netloc.lower(), parsed.path.rstrip("/") or "/", "", "", ""))
 
 
-def validate_recommendation_result(result: object, allowed_urls: set[str] | None = None) -> dict:
+def classify_verification_time(value: object, now: datetime | None = None) -> tuple[str, float]:
+    text = str(value or "").strip().replace("Z", "+00:00")
+    try:
+        checked = datetime.fromisoformat(text)
+    except ValueError as error:
+        raise ValueError("each recommendation must contain an ISO 8601 verification time") from error
+    if checked.tzinfo is None:
+        raise ValueError("verification time must include a timezone")
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=timezone.utc)
+    age = current.astimezone(timezone.utc) - checked.astimezone(timezone.utc)
+    if age < -timedelta(minutes=15):
+        raise ValueError("verification time cannot be in the future")
+    age_hours = max(0.0, age.total_seconds() / 3600)
+    if age <= timedelta(hours=72):
+        return "fresh", age_hours
+    if age <= timedelta(days=7):
+        return "stale", age_hours
+    return "expired", age_hours
+
+
+def classify_source_date(value: object, now: datetime | None = None) -> tuple[str, int]:
+    text = str(value or "").strip()
+    try:
+        published = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError as error:
+        raise ValueError("each ranked recommendation must contain a verifiable ISO 8601 source date") from error
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=timezone.utc)
+    age_days = (current.astimezone(timezone.utc).date() - published.date()).days
+    if age_days < -1:
+        raise ValueError("source date cannot be in the future")
+    if age_days <= 30:
+        return "recent", max(0, age_days)
+    return "historical", age_days
+
+
+def validate_recommendation_result(result: object, allowed_urls: set[str] | None = None, now: datetime | None = None) -> dict:
     if not isinstance(result, dict) or not isinstance(result.get("analysis"), dict):
         raise ValueError("analysis result has an invalid shape")
     recommendations = result.get("recommendations")
@@ -199,8 +239,18 @@ def validate_recommendation_result(result: object, allowed_urls: set[str] | None
             raise ValueError("each recommendation must contain a valid HTTPS source")
         if allowed_urls is not None and canonical not in allowed_urls:
             raise ValueError("recommendation source was not present in this search response")
+        freshness, age_hours = classify_verification_time(recommendation.get("verified_at"), now)
+        if freshness != "fresh":
+            raise ValueError("recommendation trend evidence is stale; run a new search instead of ranking cached results")
+        source_freshness, source_age_days = classify_source_date(recommendation.get("source_date"), now)
+        if source_freshness != "recent":
+            raise ValueError("recommendation source is historical; use a recent propagation source before ranking it as current")
         recommendation["rank"] = index + 1
         recommendation["id"] = f"dynamic-{index + 1}"
+        recommendation["freshness"] = freshness
+        recommendation["verification_age_hours"] = round(age_hours, 2)
+        recommendation["source_freshness"] = source_freshness
+        recommendation["source_age_days"] = source_age_days
     return result
 
 

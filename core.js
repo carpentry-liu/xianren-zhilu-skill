@@ -105,6 +105,7 @@
       fit: clean(item.match_reason, 220),
       trendReason: clean(item.trend_reason, 220),
       difficulty: clean(item.difficulty, 40) || "待评估",
+      riskNote: clean(item.risk_note, 180) || "发布时标注致敬/二创，避免被误认成本人。",
       heatLabel: clean(item.heat_label, 40) || "实时检索",
       sourceTitle: clean(item.source_title, 140) || "本次搜索来源",
       sourceDate: clean(item.source_date, 32) || "未核验",
@@ -125,10 +126,29 @@
     return analysisResult.recommendations.slice(0, 3).map(normalizeRecommendation).filter((item) => item.person && item.scene);
   }
 
-  function buildConceptOptions(value) {
+  function assessTrendFreshness(verifiedAt, nowValue) {
+    const verifiedTime = Date.parse(String(verifiedAt || ""));
+    const nowTime = nowValue === undefined ? Date.now() : Date.parse(String(nowValue));
+    if (!Number.isFinite(verifiedTime) || !Number.isFinite(nowTime)) {
+      return { level: "expired", rankable: false, ageHours: null, note: "缺少可核验时间，不能标为当前热门。" };
+    }
+    const ageHours = (nowTime - verifiedTime) / 3_600_000;
+    if (ageHours < -0.25) {
+      return { level: "invalid", rankable: false, ageHours, note: "核验时间晚于当前时间，需要重新检索。" };
+    }
+    if (ageHours <= 72) {
+      return { level: "fresh", rankable: true, ageHours, note: "72 小时内核验，可参与本次热点排序。" };
+    }
+    if (ageHours <= 168) {
+      return { level: "stale", rankable: false, ageHours, note: "已超过 72 小时，重新检索后才能参与排序。" };
+    }
+    return { level: "expired", rankable: false, ageHours, note: "已超过 7 天，只能作为历史灵感，不能标为当前热门。" };
+  }
+
+  function buildConceptOptions(value, mediaProfile) {
     const template = value && value.sceneText ? value : normalizeRecommendation(value, 0);
     const route = `${template.person}式${template.scene}`;
-    return [
+    const concepts = [
       {
         id: "faithful",
         title: "原场景轻复刻",
@@ -138,6 +158,7 @@
         performance: `${template.expression} 核心动作只做一次，并在重音处停住。`,
         footage: "一条正面主镜头；沿用现有场地，只保留一个主道具。",
         difficulty: "好上手",
+        risk: "避免逐帧照搬原作；公开发布时标注致敬或二创。",
         rationale: `最能利用素材已有条件：${template.fit}`,
         first: template.first,
         pose: template.pose,
@@ -156,6 +177,7 @@
         performance: `先放松眉眼和肩膀，再在一句重音上切换到目标神态；${template.line}`,
         footage: "同机位拍两遍：一遍平静、一遍强调；不需要新增复杂道具。",
         difficulty: "需要卡点",
+        risk: "台词必须是用户自己的表达，不复制长篇原话或伪造本人发言。",
         rationale: "神态变化比外形模仿更显眼，适合短视频前三秒留人。",
         first: "先把前两秒演得足够平静，反差才会成立。",
         pose: `${template.pose} 前两秒保持动作幅度减半，重音时一次做到位。`,
@@ -174,6 +196,7 @@
         performance: `${template.pose} 动作随走位完成，最后用眼神和停顿收住。`,
         footage: "一条广角建立镜头、一条中近景标志动作、一条反应特写；需要同服装连续拍。",
         difficulty: "需要走位",
+        risk: "先清空走位路径；空间不足时改成原地转身或坐姿。",
         rationale: "适合后续做三镜剪辑和节奏升级，也给剪映留出明确切点。",
         first: "先定最后停住的位置，再倒推起步点，避免走出构图。",
         pose: `${template.pose} 把主要手势留到人物到达停点后再完成。`,
@@ -182,8 +205,56 @@
         sceneText: `在${template.sceneText}基础上，优先选择有纵深和自然前景的位置。`,
         line: template.line,
         shots: ["广角入场并交代环境 2 秒", "到达停点完成标志动作 3 秒", "切近景给眼神或反应收尾 2 秒"]
+      },
+      {
+        id: "silent-expression",
+        title: "无台词神态版",
+        hook: `不对口型，用一次视线和嘴角变化进入“${route}”的表演状态。`,
+        setting: "沿用清楚、安静的背景，把注意力留给脸部和手部。",
+        duration: "5–7 秒",
+        performance: `${template.expression} 不说目标人物的原话，用呼吸和停顿完成节拍。`,
+        footage: "一条稳定中近景即可；适合静态图较多、原视频声音不可用的素材组。",
+        difficulty: "微表情优先",
+        risk: "不克隆声音；表情幅度过大时改用轻量致敬。",
+        rationale: "当素材里的脸部神态比全身动作更清楚时，减少无依据的走位设计。",
+        first: "先放松下颌和肩颈，再只改变视线。",
+        pose: template.pose,
+        expression: template.expression,
+        camera: `固定中近景，不做快速推拉。${template.camera}`,
+        sceneText: template.sceneText,
+        line: "无台词，用停顿和视线完成表达。",
+        shots: ["自然状态停留 1.5 秒", "视线与嘴角进入标志状态 2.5 秒", "表情回落并留 0.5 秒剪辑余量"]
+      },
+      {
+        id: "photo-motion",
+        title: "照片动效补镜版",
+        hook: `从素材原图缓慢推近，只补一个受“${route}”启发的小动作。`,
+        setting: "保持原图服装、背景和光线关系，不另造复杂事件。",
+        duration: "4–6 秒",
+        performance: "只增加眨眼、轻微转头或手部单一动作，不让脸部和身体比例漂移。",
+        footage: "需要一张清晰正脸；有侧脸或半身图时可作为连续性参考。",
+        difficulty: "需要逐帧检查",
+        risk: "生成器可能改变脸、手或背景文字；失败时退回静态分镜，不把错误画面当成片。",
+        rationale: "适合只有照片或视频动作证据不足的素材组，不强行推断说话与步态。",
+        first: "先锁定本人身份和背景，再只允许一个小动作。",
+        pose: template.pose,
+        expression: template.expression,
+        camera: "9:16 中近景缓推，镜头运动保持单一。",
+        sceneText: template.sceneText,
+        line: "不添加目标人物声音；字幕只写用户确认的原创短句。",
+        shots: ["原图稳定建立 1.5 秒", "完成一个轻微动作 2 秒", "回到稳定表情并拉远 1 秒"]
       }
     ];
+
+    const profile = clean(Object.values(mediaProfile || {}).join(" "), 1200);
+    if (!profile) return concepts.slice(0, 3);
+    if (/静态|照片|单帧|动作.*不足|无法判断.*节奏/.test(profile)) {
+      return [concepts[0], concepts[3], concepts[4]];
+    }
+    if (/全身|行走|走廊|纵深|移动|转身/.test(profile)) {
+      return [concepts[0], concepts[2], concepts[1]];
+    }
+    return [concepts[0], concepts[1], concepts[3]];
   }
 
   function buildCustomConcept(value) {
@@ -197,6 +268,7 @@
       performance: "保留已选人物路线的神态方向，把具体剧情改为用户输入。",
       footage: "根据自定义想法列出必拍素材，不自动假设素材已经存在。",
       difficulty: "确认后评估",
+      risk: "确认后检查安全、误认、版权与工具限制；不自动批准换脸、声音克隆或危险动作。",
       rationale: "完全从用户输入出发，不强行套用三种预设拍法。",
       line: idea,
       shots: ["交代自定义场景和初始状态", `执行自定义核心：${idea}`, "给反应或停顿作为剪辑收尾"]
@@ -268,5 +340,5 @@
     ].join("\n");
   }
 
-  return { templates, buildGuide, buildVideoPrompt, buildConceptOptions, buildCustomConcept, clean, normalizeIntensity, getTemplate, getRecommendations, normalizeRecommendation, validateMediaFile };
+  return { templates, buildGuide, buildVideoPrompt, buildConceptOptions, buildCustomConcept, clean, normalizeIntensity, getTemplate, getRecommendations, normalizeRecommendation, validateMediaFile, assessTrendFreshness };
 });

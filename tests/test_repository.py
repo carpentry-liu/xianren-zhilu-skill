@@ -27,6 +27,8 @@ class RepositoryIntegrityTests(unittest.TestCase):
             "references/storyboard-delivery.md",
             "references/jianying-mcp.md",
             "references/safety-and-likeness.md",
+            "references/reproducible-walkthrough.md",
+            "references/production-formats.md",
         ):
             self.assertTrue((ROOT / relative).is_file(), relative)
 
@@ -94,6 +96,17 @@ class RepositoryIntegrityTests(unittest.TestCase):
         self.assertLess(text.index("dry_run=true"), text.index("dry_run=false"))
         self.assertIn("实验性适配", text)
         self.assertIn("不自动导出", text)
+
+    def test_walkthrough_covers_dynamic_routing_and_separate_confirmations(self):
+        text = (ROOT / "references" / "reproducible-walkthrough.md").read_text(encoding="utf-8")
+        for phrase in ("恰好 3 个候选", "核验时间", "用户再次确认", "确认分镜", "dry_run=true", "不复制目标人物面孔或声音"):
+            self.assertIn(phrase, text)
+
+    def test_trend_policy_expires_unverified_rankings(self):
+        text = (ROOT / "references" / "trend-radar.md").read_text(encoding="utf-8")
+        self.assertIn("0–72 小时", text)
+        self.assertIn("超过 7 天", text)
+        self.assertIn("不参与个性化前三", text)
 
 
 if __name__ == "__main__":

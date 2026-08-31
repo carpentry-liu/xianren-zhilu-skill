@@ -116,7 +116,8 @@
     elements.conceptPerson.textContent = `已选：${recommendation.person}式${recommendation.scene}`;
     elements.customConcept.value = "";
     const fragment = document.createDocumentFragment();
-    core.buildConceptOptions(recommendation).forEach((concept, index) => {
+    const mediaProfile = state.analysisResult && state.analysisResult.analysis;
+    core.buildConceptOptions(recommendation, mediaProfile).forEach((concept, index) => {
       const card = document.createElement("article");
       card.className = "concept-card";
       const meta = document.createElement("div");
@@ -128,6 +129,7 @@
         textNode("p", "concept-summary", `${concept.setting} · ${concept.duration}`),
         textNode("p", "concept-detail", `神态 / 动作：${concept.performance}`),
         textNode("p", "concept-detail", `素材 / 道具：${concept.footage}`),
+        textNode("p", "concept-detail", `风险 / 降级：${concept.risk}`),
         textNode("p", "concept-rationale", concept.rationale)
       );
       const choose = textNode("button", "recommend-confirm", `选择拍法 ${index + 1}`);
@@ -205,6 +207,7 @@
       const fitBlock = document.createElement("div");
       fitBlock.className = "recommend-evidence";
       fitBlock.append(textNode("span", "", "素材适配"), textNode("p", "", recommendation.fit));
+      fitBlock.append(textNode("span", "", "难度与风险"), textNode("p", "", `${recommendation.difficulty}；${recommendation.riskNote}`));
       const trendBlock = document.createElement("div");
       trendBlock.className = "recommend-evidence recommend-evidence--trend";
       trendBlock.append(textNode("span", "", recommendation.heatLabel), textNode("p", "", recommendation.trendReason));
