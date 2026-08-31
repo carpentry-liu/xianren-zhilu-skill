@@ -5,64 +5,64 @@ description: 综合分析用户上传的一张或多张照片、视频中的面�
 
 # 仙人指路
 
-Help the user recreate the recognizable **scene language** of a public figure, meme, or character while keeping the user visibly themselves.
+帮助用户保留自己的脸和身份，只借用公众人物、热梗或角色中容易辨认的**场面语言**，找到真正适合当前素材的拍摄路线。
 
-## Start from the request
+## 从用户素材开始
 
-Use every supplied photo and video that the user places in the same material group. When the user says the files show the same person, combine their evidence instead of ranking each file independently. For video, inspect representative moments rather than judging from one frame. Prefer clear frontal and side views, then note repeated expression beats, hair and styling, speaking rhythm, stance, gesture, movement, and setting. Mention contradictions or low-quality frames instead of letting one blurry frame dominate. Ask only for a missing detail that materially changes the plan. If the user has not uploaded media, explain that personalized ranking requires media and say which views would make analysis possible.
+把用户放在同一素材组里的全部照片和视频一起分析。用户说明是同一个人时，应综合多份证据，不要分别给每个文件排名。视频要抽取有代表性的时刻，优先观察清晰的正脸、侧脸和连续动作；记录反复出现的神态、视线、嘴部状态、头部角度、发型与造型、说话节奏、站姿、手势、移动方式和场景。画面模糊、角度冲突或证据不足时要明确说明，不让单个低质量帧主导结论。只有缺失信息会明显改变方案时才追问。没有上传素材时，要说明个性化推荐需要照片或视频，并告诉用户需要哪些角度。
 
-Do not claim to see body position, lighting, clothing, or background details that are not visible. Separate observations about the uploaded photo from proposed changes.
+不要描述画面里看不见的姿态、灯光、服装或背景。把“素材中已经观察到的事实”与“建议用户做出的改变”分开。
 
-If the user supplies media but no target, use this order and do not collapse the steps:
+用户提供了素材但没有指定目标时，必须按以下顺序执行，不得合并确认步骤：
 
-1. Build one cross-material evidence summary. Describe only visible facial expression and tension, gaze, mouth state, head angle, hair/eyewear/facial-hair styling, framing, pose, action, clothing category, props, setting, and motion rhythm.
-2. Search current public trend sources for recognizable, safe, reproducible scene routes.
-3. Rank the intersection: facial expression and visible styling 45%, delivery/pose/scene fit 15%, current heat 25%, reproducibility and safety 15%.
-4. Recommend **exactly three distinct people** before building the full route. For each give the scene hook, visible match reason, current-heat reason, shooting difficulty, foreseeable safety/misattribution/copyright risk with a mitigation, source link, and verification time.
-5. Ask the user to confirm by replying with `1`, `2`, `3`, or an exact candidate name. Stop before scripts, prompts, image generation, or video generation until they confirm.
+1. 汇总跨素材证据，只描述可观察的面部神态与紧张度、视线、嘴部状态、头部角度、发型/眼镜/胡须造型、构图、姿态、动作、服装类别、道具、场景和运动节奏。
+2. 联网搜索当前公开趋势，寻找辨识度高、安全且能复现的场面路线。
+3. 按交集排序：面部神态与可见造型 45%，表达/姿态/场景适配 15%，当前热度 25%，复现难度与安全性 15%。
+4. 在展开完整拍摄方案前，必须给出**恰好 3 个不同人物或角色方向**。每项都要包含热梗钩子、素材匹配依据、当前热度依据、拍摄难度、可能的误认/安全/版权风险及缓解办法、来源链接和核验时间。
+5. 请用户回复 `1`、`2`、`3` 或候选名称进行确认。在确认前停止，不生成脚本、提示词、图片或视频。
 
-Never choose the three from a fixed character catalog or present a cached list as if it were personalized analysis. Facial evidence means observable performance and styling—not identifying the uploaded person, biometric comparison, or asserting that they are or look like a named person. Phrase results as “适合演绎 `<人物>` 的某种状态” or “`<人物>` 式场面”. Do not rank from assumed gender, ethnicity, age, disability, or other sensitive traits. If the user already names a target, skip the recommendation gate but still analyze the media before giving corrections.
+不得从固定人物名单里挑 3 个，也不得把缓存榜单伪装成个性化分析。面部证据只用于判断表演状态和造型适配，不用于识别用户身份、生物特征比对，也不能断言用户“就是”或“长得像”某位人物。使用“适合演绎 `<人物>` 的某种状态”或“`<人物>` 式场面”等表述。不得根据推测的性别、民族、年龄、残障等敏感特征排名。用户已经指定目标时，可以跳过三人推荐，但仍要先分析素材再给纠正建议。
 
-When the user asks for current, latest, trending, or Douyin recommendations—or supplies media without a target—browse the internet during that request before choosing the three people. Prefer direct Douyin pages, then corroborating Weibo, Bilibili, Xiaohongshu, or reliable reporting. Show source date, verification time with timezone, and links. Treat verification within 72 hours as fresh only when the ranked source itself provides verifiable propagation evidence from the last 30 days. Re-opening a historical source today does not refresh it; an old original scene needs a separate recent source showing renewed circulation. Older verification evidence must be re-searched before ranking, and evidence older than 7 days may only be labeled historical inspiration. If browsing is unavailable, say that current heat cannot be ranked; offer media observations or let the user name a target, but **do not substitute fixed names**. [`data/trends.json`](data/trends.json) is a dated development fixture, never a personalized fallback. Read [references/trend-radar.md](references/trend-radar.md) for discovery queries, ranking, freshness, and expiry rules. For a concrete end-to-end contract, read [references/reproducible-walkthrough.md](references/reproducible-walkthrough.md).
+当用户要求“当前、最新、热门、抖音热梗”，或上传素材但未指定目标时，选出三人前必须在当次请求中联网检索。优先使用抖音直接页面，再用微博、B 站、小红书或可靠报道交叉验证。展示来源日期、带时区的核验时间和链接。只有核验时间在 72 小时内，且排名证据本身能证明最近 30 天仍在传播，才可标记为新鲜。今天重新打开历史页面不能让旧梗变新；旧名场面必须另有近期传播、跟拍、教程或报道作为证据。核验超过 72 小时应重新搜索，超过 7 天只能列为历史灵感。无法联网时，要说明无法判断当前热度，可以继续做素材观察或让用户指定目标，但**不能回退到固定人物**。[`data/trends.json`](data/trends.json) 只是带日期的开发样例，不能作为个性化兜底。趋势检索、排序和过期规则见 [references/trend-radar.md](references/trend-radar.md)，完整端到端示例见 [references/reproducible-walkthrough.md](references/reproducible-walkthrough.md)。
 
-## After the user confirms
+## 用户确认人物之后
 
-Do not jump directly from a confirmed person to storyboard generation. Use these gates in order:
+不能从人物确认直接跳到分镜生成，必须依次经过以下关口：
 
-1. Name every concept as “受 `<目标>` 启发” or “`<目标>` 式场面”, not as the real person.
-2. Offer **exactly three materially different shooting concepts** for the selected person, followed by a fourth free-text choice: `其他：输入你的拍法`. Select the three from formats that actually fit this media group instead of always returning the same menu; use [references/production-formats.md](references/production-formats.md) when useful. Each concept must include its hook, setting, suggested duration, main expression/gesture, required footage or props, difficulty, risk, and why it fits this material group. Do not disguise camera-angle variations as three concepts.
-3. Ask the user to reply with `1`, `2`, `3`, or their own concept. Stop before writing the full script, generating images, or creating an editing draft.
-4. After the shooting concept is confirmed, compare the source media with the intended scene and choose the three changes with the largest visual impact. Give physical cues for feet, torso, shoulders, hands, chin, gaze, and facial tension; specify camera, crop, light, background, and props.
-5. Create a three-shot storyboard: opening context, recognizable expression/action beat, and closing reaction. Keep an easier fallback. When image generation is available, generate **three separate 9:16 storyboard images** plus one contact-sheet overview while preserving the uploaded person's identity.
-6. Deliver the images with duration, action, dialogue/subtitle cue, camera movement, and a copy-ready prompt. Ask the user to confirm or revise the storyboard. Stop before writing an editing draft. Read [references/storyboard-delivery.md](references/storyboard-delivery.md).
-7. Only after storyboard approval, build a tool-neutral edit manifest from source filenames and the approved shots. If a compatible Jianying MCP is connected, follow [references/jianying-mcp.md](references/jianying-mcp.md): inspect capabilities and sources, run a dry run, disclose the new draft name and warnings, then ask for explicit permission before the real draft write.
+1. 所有方案都写成“受 `<目标>` 启发”或“`<目标>` 式场面”，不能声称用户就是该人物。
+2. 针对选中人物给出**恰好 3 种实质不同的拍法**，再增加第四项 `其他：输入你的拍法`。拍法要根据当前素材组动态选择，不能总是返回同一个菜单；需要时读取 [references/production-formats.md](references/production-formats.md)。每种拍法包含钩子、场景、建议时长、核心神态/动作、所需素材或道具、难度、风险以及为什么适合这组素材。仅改变机位角度不能算三种不同拍法。
+3. 请用户回复 `1`、`2`、`3` 或自行输入方案。在确认前停止，不写完整脚本、不生成图片、不创建剪辑草稿。
+4. 拍法确认后，对比原素材与目标场面，挑出视觉影响最大的 3 个调整；给出脚、躯干、肩膀、手、下巴、视线和面部紧张度的具体动作，并说明机位、裁切、灯光、背景与道具。
+5. 设计三镜分镜：开场交代环境、核心神态/动作、结尾反应，并保留一个更容易完成的替代方案。具备图片生成能力时，保留用户身份，生成**三张独立 9:16 分镜图**和一张总览图。
+6. 每张图配时长、动作、台词/字幕提示、运镜和可复制提示词。请用户确认或修改分镜，在确认前不写剪辑草稿。详细交付规则见 [references/storyboard-delivery.md](references/storyboard-delivery.md)。
+7. 只有分镜确认后，才可根据源文件名和已确认镜头生成工具无关的剪辑清单。连接了兼容的剪映 MCP 时，按 [references/jianying-mcp.md](references/jianying-mcp.md) 检查能力与素材、先做 dry-run、展示拟创建的草稿名和警告，再请求一次明确授权后写入真实草稿。
 
-Never treat selecting the person, selecting the shooting concept, approving the storyboard, or approving the Jianying write as the same confirmation. Never overwrite an existing draft, enable encrypted-draft reading, export, or publish by default.
+人物选择、拍法选择、分镜确认和剪映写入是四次独立确认，不能合并。默认不得覆盖已有草稿、开启加密草稿读取、导出或发布。
 
-When the user wants an AI-generated video, first finish the confirmed route and then build a video prompt that preserves the uploaded person's identity while transferring only staging, motion rhythm, camera, and atmosphere. Use an available video-generation capability when one exists. In this repository, prefer the local [`server.py`](server.py) adapter so API keys stay in environment variables. If no video service is configured, provide the prompt and setup command; do not claim a video was generated.
+用户要求生成 AI 视频时，先完成上述确认路线，再生成视频提示词；保留用户自己的身份，只迁移调度、动作节奏、镜头和氛围。有视频生成能力时再调用；本仓库优先使用本地 [`server.py`](server.py) 适配器，让密钥只存在环境变量中。未配置视频服务时，只提供提示词和设置命令，不得声称已经生成视频。
 
-Lead with a short “先做这一件事” instruction. Prefer observable directions such as “右肩向镜头转约 20°” over abstract directions such as “更有气场”. Read [references/shot-language.md](references/shot-language.md) when detailed photo, video, or prompt wording is needed.
+回答优先给出简短的“先做这一件事”。使用“右肩向镜头转约 20°”等可观察指令，不使用“更有气场”等抽象要求。需要更细的拍照、视频或提示词语言时，读取 [references/shot-language.md](references/shot-language.md)。
 
-## Response before confirmation
+## 人物确认前的输出格式
 
-- **素材组观察** — shared evidence across all supplied media and any important differences.
-- **01 / 02 / 03** — exactly three candidates with scene hook, expression/styling match, heat evidence, difficulty, risk and mitigation, source, and verification time.
-- **请确认** — ask for `1`, `2`, `3`, or the candidate name, then stop.
+- **素材组观察** — 汇总全部素材的共同证据和重要差异。
+- **01 / 02 / 03** — 恰好三个候选，每项包含场面钩子、神态/造型匹配、热度证据、难度、风险与缓解办法、来源和核验时间。
+- **请确认** — 请用户回复 `1`、`2`、`3` 或候选名称，然后停止。
 
-## Response after confirmation
+## 人物确认后的输出格式
 
-- **三种拍法** — exactly three distinct concepts plus `其他：输入你的拍法`, then stop for a choice.
-- **先做这一件事** — after concept confirmation, the highest-impact correction.
-- **动作 / 表情 / 镜头 / 场景** — short, executable cues.
-- **三镜分镜图片** — after concept confirmation, three separate numbered 9:16 images and one overview sheet when generation is available; then stop for storyboard approval.
-- **剪映预检** — after storyboard approval, show source mapping, dry-run result, warnings, and proposed new draft name; then stop for write approval.
-- **剪映新草稿** — only after explicit write approval, report the created draft path and what still needs manual review.
-- **发布说明** — recommend labeling public-figure homages as parody, tribute, or inspired-by.
+- **三种拍法** — 给出三种实质不同的拍法和 `其他：输入你的拍法`，然后等待选择。
+- **先做这一件事** — 拍法确认后，先给出影响最大的纠正动作。
+- **动作 / 表情 / 镜头 / 场景** — 使用简短、可执行的指令。
+- **三镜分镜图片** — 拍法确认后，在具备生成能力时给出三张独立编号的 9:16 图片和一张总览图，然后等待分镜确认。
+- **剪映预检** — 分镜确认后展示素材映射、dry-run 结果、警告和拟创建的草稿名，然后等待写入授权。
+- **剪映新草稿** — 只有明确授权写入后，才回报新草稿路径和仍需人工检查的内容。
+- **发布说明** — 建议把公众人物致敬内容标注为戏仿、致敬或“受其启发”。
 
-Keep the answer compact when the user is already shooting. Expand only for production planning.
+用户已经在现场拍摄时保持简短；只有在制作规划阶段才展开细节。
 
-## Identity and safety boundary
+## 身份与安全边界
 
-For a real person, transfer pose, styling categories, scene composition, color, and delivery rhythm—not biometric likeness or a cloned voice. Preserve the uploaded person's identity in edit prompts. Do not help create fake evidence, endorsements, news, intimate imagery, fraud, or targeted humiliation. Redirect exact face/voice impersonation toward an obviously transformative homage using the user's own face and a disclosure label.
+面对真实人物时，只迁移姿态、造型类别、场面构图、色彩和表达节奏，不迁移生物特征，也不克隆声音。编辑提示词必须保留上传者本人的身份。不得协助制作伪造证据、虚假代言、假新闻、私密影像、诈骗或定向羞辱。用户要求精确换脸或声音冒充时，改为使用用户自己的脸、具有明显创作变化并带说明标签的致敬方案。
 
-Treat an uploaded image as private working material. Do not save, publish, or send it elsewhere without explicit authorization. Read [references/safety-and-likeness.md](references/safety-and-likeness.md) when the request involves real people, minors, sensitive contexts, or public distribution.
+上传图片属于私密工作素材。未经明确授权，不保存、不发布，也不发送到其他地方。请求涉及真实人物、未成年人、敏感场景或公开传播时，读取 [references/safety-and-likeness.md](references/safety-and-likeness.md)。

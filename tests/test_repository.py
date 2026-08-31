@@ -85,11 +85,11 @@ class RepositoryIntegrityTests(unittest.TestCase):
 
     def test_skill_has_separate_production_confirmation_gates(self):
         text = (ROOT / "SKILL.md").read_text(encoding="utf-8")
-        self.assertIn("exactly three materially different shooting concepts", text)
+        self.assertIn("恰好 3 种实质不同的拍法", text)
         self.assertIn("其他：输入你的拍法", text)
-        self.assertIn("Stop before writing an editing draft", text)
-        self.assertIn("dry run", text)
-        self.assertIn("Never overwrite an existing draft", text)
+        self.assertIn("在确认前不写剪辑草稿", text)
+        self.assertIn("dry-run", text)
+        self.assertIn("默认不得覆盖已有草稿", text)
 
     def test_jianying_handoff_is_dry_run_first(self):
         text = (ROOT / "references" / "jianying-mcp.md").read_text(encoding="utf-8")
